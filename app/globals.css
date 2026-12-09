@@ -21,6 +21,7 @@
   --positive: #16a34a;
   --negative: #dc2626;
   --warning: #b45309;
+  --gold: #d97706;
   --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
   --shadow-float: 0 8px 24px rgba(17, 24, 39, 0.1);
   --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -45,6 +46,7 @@
   --positive: #22c55e;
   --negative: #ef4444;
   --warning: #eab308;
+  --gold: #f59e0b;
   --shadow-sm: none;
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
@@ -69,6 +71,7 @@
     --positive: #22c55e;
     --negative: #ef4444;
     --warning: #eab308;
+    --gold: #f59e0b;
     --shadow-sm: none;
     --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
   }
@@ -176,11 +179,44 @@ h3 {
   animation: live-dot 2s var(--ease-craft) infinite;
 }
 
+@keyframes confirm-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes check-draw {
+  0% {
+    stroke-dashoffset: 32;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-confirm-pop {
+  animation: confirm-pop 340ms var(--ease-craft) both;
+}
+
+.animate-check-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: check-draw 420ms var(--ease-craft) 140ms forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-rise,
   .animate-sheet-rise,
   .animate-backdrop-fade,
-  .animate-live-dot {
+  .animate-live-dot,
+  .animate-confirm-pop,
+  .animate-check-draw {
     animation: none;
+    stroke-dashoffset: 0;
   }
 }

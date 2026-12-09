@@ -27,6 +27,7 @@ import { ItemCustomisationSheet } from './ItemCustomisationSheet';
 import { JoinTablePinScreen } from './JoinTablePinScreen';
 import { MenuItemCard } from './MenuItemCard';
 import { MenuSkeleton } from './MenuSkeleton';
+import { OrderConfirmationOverlay } from './OrderConfirmationOverlay';
 import { OrderTrackingView } from './OrderTrackingView';
 import { OtpModal } from './OtpModal';
 import { TableBillView } from './TableBillView';
@@ -87,7 +88,8 @@ export function TableMenuShell({
   const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>('all');
   const [bestsellerOnly, setBestsellerOnly] = useState(false);
   const [chefsSpecialOnly, setChefsSpecialOnly] = useState(false);
-  const [activeCategoryId, setActiveCategoryId] = useState('');
+  const [activeCategoryId, setActiveCategoryId] = useState('all');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [collapsedCategories, setCollapsedCategories] = useState<
     Record<string, boolean>
   >({});
@@ -98,6 +100,9 @@ export function TableMenuShell({
   const [otpOpen, setOtpOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [confirmedOrder, setConfirmedOrder] = useState<import('@/types').Order | null>(
+    null
+  );
   const systemPrefersDark = useSyncExternalStore(
     subscribeToColorScheme,
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -145,6 +150,7 @@ export function TableMenuShell({
 
     if (menuData.categories[0]) {
       setActiveCategoryId('all');
+      setSelectedCategoryId('all');
     }
   }, [restaurantSlug, tableCode, nfcToken, setInitialData]);
 
@@ -213,9 +219,20 @@ export function TableMenuShell({
       .filter((g) => g.items.length > 0);
   }, [menu, searchQuery, dietaryFilter, bestsellerOnly, chefsSpecialOnly]);
 
-  // Scroll-spy for sticky category tabs (rAF-throttled, paused during programmatic jumps)
+  const visibleGroups = useMemo(() => {
+    if (selectedCategoryId === 'all') return filteredGroups;
+    return filteredGroups.filter((g) => g.category.id === selectedCategoryId);
+  }, [filteredGroups, selectedCategoryId]);
+
+  // Scroll-spy for sticky category tabs when viewing 'All'
   useEffect(() => {
-    if (activeScreen !== 'menu' || filteredGroups.length === 0) return;
+    if (
+      activeScreen !== 'menu' ||
+      selectedCategoryId !== 'all' ||
+      filteredGroups.length === 0
+    ) {
+      return;
+    }
 
     let ticking = false;
     const updateActiveFromScroll = () => {
@@ -263,7 +280,7 @@ export function TableMenuShell({
       window.removeEventListener('wheel', cancelProgrammaticOnUserInput);
       window.removeEventListener('touchstart', cancelProgrammaticOnUserInput);
     };
-  }, [activeScreen, filteredGroups]);
+  }, [activeScreen, selectedCategoryId, filteredGroups]);
 
   const animateScrollToY = (targetY: number) => {
     if (scrollAnimFrameRef.current !== null) {
@@ -300,23 +317,11 @@ export function TableMenuShell({
   };
 
   const handleSelectCategory = (categoryId: string) => {
+    setSelectedCategoryId(categoryId);
     setActiveCategoryId(categoryId);
     setMenuJumpOpen(false);
-
-    if (categoryId === 'all') {
-      animateScrollToY(0);
-      return;
-    }
-
     setCollapsedCategories((prev) => ({ ...prev, [categoryId]: false }));
-    requestAnimationFrame(() => {
-      const el = sectionRefs.current[categoryId];
-      if (el) {
-        const stickyHeight = stickyHeaderRef.current?.offsetHeight ?? 170;
-        const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - stickyHeight);
-        animateScrollToY(y);
-      }
-    });
+    animateScrollToY(0);
   };
 
   const toggleCategoryCollapse = (categoryId: string) => {
@@ -377,7 +382,7 @@ export function TableMenuShell({
       addOrder(placed);
       clearCart(tableKey);
       setCartOpen(false);
-      setActiveScreen('orders');
+      setConfirmedOrder(placed);
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : 'Unable to place order.');
     } finally {
@@ -469,18 +474,20 @@ export function TableMenuShell({
             onToggleChefsSpecial={() => setChefsSpecialOnly((v) => !v)}
           />
 
-          {filteredGroups.length === 0 ? (
+          {visibleGroups.length === 0 ? (
             <EmptyFilterState
               onResetFilters={() => {
                 setSearchQuery('');
                 setDietaryFilter('all');
                 setBestsellerOnly(false);
                 setChefsSpecialOnly(false);
+                setSelectedCategoryId('all');
+                setActiveCategoryId('all');
               }}
             />
           ) : (
             <div className="divide-y px-4 sm:px-6" style={{ borderColor: 'var(--hairline)' }}>
-              {filteredGroups.map(({ category, items }, groupIndex) => {
+              {visibleGroups.map(({ category, items }, groupIndex) => {
                 const isCollapsed = Boolean(collapsedCategories[category.id]);
                 return (
                   <section
@@ -705,7 +712,6 @@ export function TableMenuShell({
         open={cartOpen}
         items={cartItems}
         menuItems={menu.items}
-        gstRatePercent={restaurant.gstRatePercent}
         tableState={session.state}
         isSubmitting={isPlacingOrder}
         submitError={orderError}
@@ -734,6 +740,15 @@ export function TableMenuShell({
           setPhoneVerified(maskedPhone);
           setOtpOpen(false);
           submitOrderToServer();
+        }}
+      />
+
+      {/* Order Placed Confirmation Animation */}
+      <OrderConfirmationOverlay
+        order={confirmedOrder}
+        onContinue={() => {
+          setConfirmedOrder(null);
+          setActiveScreen('orders');
         }}
       />
     </div>

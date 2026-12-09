@@ -2,7 +2,7 @@
 
 import { Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import Image from 'next/image';
-import { estimateGstPaise, formatPaise } from '@/lib/format';
+import { formatPaise } from '@/lib/format';
 import type { CartItem, MenuItem, TableLifecycleState } from '@/types';
 import { VegMark } from './VegMark';
 
@@ -10,7 +10,6 @@ interface CartSheetProps {
   open: boolean;
   items: CartItem[];
   menuItems: MenuItem[];
-  gstRatePercent: number;
   tableState: TableLifecycleState;
   isSubmitting: boolean;
   submitError: string | null;
@@ -26,7 +25,6 @@ export function CartSheet({
   open,
   items,
   menuItems,
-  gstRatePercent,
   tableState,
   isSubmitting,
   submitError,
@@ -43,8 +41,7 @@ export function CartSheet({
     (sum, item) => sum + item.unitPricePaise * item.quantity,
     0
   );
-  const gstPaise = estimateGstPaise(subtotalPaise, gstRatePercent);
-  const totalPaise = subtotalPaise + gstPaise;
+  const totalPaise = subtotalPaise;
   const isClosed = tableState === 'CLOSED';
 
   const cartItemIds = new Set(items.map((i) => i.menuItemId));
@@ -276,19 +273,8 @@ export function CartSheet({
               className="space-y-2 rounded-[12px] border bg-[var(--bg-page)] p-3.5 text-[14px]"
               style={{ borderColor: 'var(--hairline)' }}
             >
-              <div className="flex justify-between text-[var(--text-secondary)]">
-                <span>Subtotal</span>
-                <span className="font-display text-[15px] font-semibold tabular-nums">{formatPaise(subtotalPaise)}</span>
-              </div>
-              <div className="flex justify-between text-[var(--text-secondary)]">
-                <span>Estimated GST ({gstRatePercent}%)</span>
-                <span className="font-display text-[15px] font-semibold tabular-nums">{formatPaise(gstPaise)}</span>
-              </div>
-              <div
-                className="flex justify-between border-t pt-2 text-[15px] font-semibold text-[var(--text-primary)]"
-                style={{ borderColor: 'var(--hairline)' }}
-              >
-                <span>Estimated total</span>
+              <div className="flex justify-between font-semibold text-[var(--text-primary)]">
+                <span>Total</span>
                 <span className="font-display text-[16px] font-semibold tabular-nums">{formatPaise(totalPaise)}</span>
               </div>
             </div>

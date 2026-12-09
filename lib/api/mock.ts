@@ -235,8 +235,8 @@ export const mockApiClient: MenuApiClient = {
     });
 
     const subtotalPaise = lineItems.reduce((sum, l) => sum + l.lineTotalPaise, 0);
-    const gstPaise = Math.round(subtotalPaise * 0.05);
-    const totalPaise = subtotalPaise + gstPaise;
+    const gstPaise = 0;
+    const totalPaise = subtotalPaise;
 
     orderSequence += 1;
     const isFlaggedTable = session.tableCode === 'T-09' || session.tableCode === 'FLAGGED';

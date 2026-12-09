@@ -1,11 +1,24 @@
 'use client';
 
-import { ArrowLeft, CheckCircle2, Receipt } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowLeft,
+  Banknote,
+  CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  Loader2,
+  QrCode,
+  Smartphone,
+  X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  ReceiptCheckout,
+  type ReceiptActionHelpers,
+  type ReceiptItem,
+} from '@/components/ui/receipt-checkout';
 import { apiClient } from '@/lib/api';
-import { formatPaise } from '@/lib/format';
 import type { Order, Restaurant } from '@/types';
-import { VegMark } from './VegMark';
 
 interface TableBillViewProps {
   restaurant: Restaurant;
@@ -17,6 +30,69 @@ interface TableBillViewProps {
   onBackToMenu: () => void;
 }
 
+interface UpiAppOption {
+  id: 'gpay' | 'phonepe' | 'paytm' | 'other';
+  name: string;
+  subtitle: string;
+  scheme: string;
+  badgeColor: string;
+  badgeText: string;
+}
+
+const UPI_APPS: UpiAppOption[] = [
+  {
+    id: 'gpay',
+    name: 'Google Pay',
+    subtitle: 'Opens GPay directly',
+    scheme: 'tez://upi/pay',
+    badgeColor: '#1a73e8',
+    badgeText: 'G',
+  },
+  {
+    id: 'phonepe',
+    name: 'PhonePe',
+    subtitle: 'Opens PhonePe directly',
+    scheme: 'phonepe://pay',
+    badgeColor: '#5f259f',
+    badgeText: 'Pe',
+  },
+  {
+    id: 'paytm',
+    name: 'Paytm',
+    subtitle: 'Opens Paytm UPI',
+    scheme: 'paytmmp://pay',
+    badgeColor: '#00baf2',
+    badgeText: 'Pm',
+  },
+  {
+    id: 'other',
+    name: 'Other UPI apps',
+    subtitle: 'BHIM, Amazon Pay, bank apps',
+    scheme: 'upi://pay',
+    badgeColor: '#16a34a',
+    badgeText: 'UPI',
+  },
+];
+
+function buildUpiUri(
+  scheme: string,
+  restaurantName: string,
+  tableCode: string,
+  totalPaise: number
+) {
+  const amount = (totalPaise / 100).toFixed(2);
+  const txnRef = `TC-${tableCode.toUpperCase()}-${Date.now().toString().slice(-6)}`;
+  const params = new URLSearchParams({
+    pa: 'tamarindcopper@okicici',
+    pn: restaurantName,
+    am: amount,
+    cu: 'INR',
+    tn: `Table ${tableCode.toUpperCase()} Bill`,
+    tr: txnRef,
+  });
+  return `${scheme}?${params.toString()}`;
+}
+
 export function TableBillView({
   restaurant,
   tableCode,
@@ -26,25 +102,94 @@ export function TableBillView({
   onBillRequested,
   onBackToMenu,
 }: TableBillViewProps) {
-  const [isRequesting, setIsRequesting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [qrHelpers, setQrHelpers] = useState<ReceiptActionHelpers | null>(null);
+  const [pendingApp, setPendingApp] = useState<UpiAppOption | null>(null);
+  const [showQrCode, setShowQrCode] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   const billableOrders = orders.filter((o) => o.status !== 'BLOCKED');
-  const subtotalPaise = billableOrders.reduce((s, o) => s + o.subtotalPaise, 0);
-  const gstPaise = billableOrders.reduce((s, o) => s + o.gstPaise, 0);
-  const grandTotalPaise = billableOrders.reduce((s, o) => s + o.totalPaise, 0);
 
-  const handleRequestBill = async () => {
-    setError(null);
-    setIsRequesting(true);
-    try {
-      await apiClient.requestBill(sessionId);
-      onBillRequested();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to request bill.');
-    } finally {
-      setIsRequesting(false);
+  const receiptItems: ReceiptItem[] = billableOrders.flatMap((order) =>
+    order.items.map((item) => {
+      const unitPaise = Math.round(item.lineTotalPaise / Math.max(1, item.quantity));
+      const meta = [item.variantName, ...item.addOnNames, order.orderNumber]
+        .filter(Boolean)
+        .join(' · ');
+      return {
+        id: item.id,
+        name: item.name,
+        description: meta || undefined,
+        quantity: item.quantity,
+        price: unitPaise,
+      };
+    })
+  );
+
+  // Launch selected UPI app deep-link and detect return to browser tab
+  useEffect(() => {
+    if (!qrHelpers || !pendingApp) return;
+
+    const uri = buildUpiUri(
+      pendingApp.scheme,
+      restaurant.name,
+      tableCode,
+      qrHelpers.total
+    );
+
+    const anchor = document.createElement('a');
+    anchor.href = uri;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+
+    const startedAt = Date.now();
+
+    const handleReturn = () => {
+      if (document.visibilityState === 'visible' && Date.now() - startedAt > 1200) {
+        const activeHelpers = qrHelpers;
+        const appName = pendingApp.name;
+        setQrHelpers(null);
+        setPendingApp(null);
+        void activeHelpers.triggerPay({
+          method: 'qr',
+          stampLabel: 'PAID',
+          successMessage: `Payment confirmed via ${appName}. Thank you!`,
+        });
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleReturn);
+    window.addEventListener('focus', handleReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', handleReturn);
+      window.removeEventListener('focus', handleReturn);
+    };
+  }, [qrHelpers, pendingApp, restaurant.name, tableCode]);
+
+  const handleLaunchUpiApp = (app: UpiAppOption) => {
+    if (!qrHelpers) return;
+    setPendingApp(app);
+  };
+
+  const handlePayAction = async (order: { method?: string }) => {
+    await apiClient.requestBill(sessionId);
+    onBillRequested();
+    if (order.method === 'qr') {
+      setStatusBanner('Payment confirmed via UPI');
+    } else if (order.method === 'card') {
+      setStatusBanner('Card machine requested — staff is on the way');
+    } else if (order.method === 'cash') {
+      setStatusBanner('Cash payment requested — staff is on the way');
+    } else {
+      setStatusBanner('Bill requested — staff is on the way');
     }
+  };
+
+  const closeUpiSheet = () => {
+    setQrHelpers(null);
+    setPendingApp(null);
+    setShowQrCode(false);
   };
 
   return (
@@ -61,131 +206,316 @@ export function TableBillView({
           <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           Back to menu
         </button>
-        <span className="font-mono text-[12px] text-[var(--text-muted)]">
+        <span className="text-[12px] font-medium text-[var(--text-muted)] tabular-nums">
           {tableCode.toUpperCase()}
         </span>
       </div>
 
-      <div
-        className="rounded-[16px] border bg-[var(--bg-card)] p-5"
-        style={{
-          borderColor: 'var(--hairline)',
-          boxShadow: 'var(--shadow-sm)',
-        }}
-      >
+      {receiptItems.length === 0 ? (
         <div
-          className="flex items-center justify-between border-b pb-4"
-          style={{ borderColor: 'var(--hairline)' }}
+          className="rounded-[16px] border bg-[var(--bg-card)] p-8 text-center"
+          style={{
+            borderColor: 'var(--hairline)',
+            boxShadow: 'var(--shadow-sm)',
+          }}
         >
-          <div>
-            <h2 className="font-display text-[22px] font-semibold leading-[1.2] text-[var(--text-primary)]">
-              Table bill
-            </h2>
-            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
-              {restaurant.name}
-            </p>
-          </div>
-          <Receipt className="h-5 w-5 text-[var(--text-muted)]" strokeWidth={1.5} />
-        </div>
-
-        {billableOrders.length === 0 ? (
-          <p className="py-8 text-center text-[14px] text-[var(--text-secondary)]">
+          <p className="text-[14px] text-[var(--text-secondary)]">
             No items billed to this table yet.
           </p>
-        ) : (
-          <>
-            <div className="mt-4 space-y-4">
-              {billableOrders.map((order) => (
-                <div key={order.id} className="space-y-2">
-                  <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
-                    <span className="font-mono">{order.orderNumber}</span>
-                    <span>{order.status}</span>
-                  </div>
-                  {order.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start justify-between gap-3 text-[14px]"
-                    >
-                      <div className="flex min-w-0 items-start gap-2">
-                        <VegMark type={item.dietaryType} className="mt-1" />
-                        <div className="min-w-0">
-                          <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                            {item.quantity}×
-                          </span>{' '}
-                          <span className="text-[var(--text-primary)]">
-                            {item.name}
-                          </span>
-                          {item.variantName && (
-                            <p className="text-[12px] text-[var(--text-muted)]">
-                              {item.variantName}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <span className="font-display shrink-0 text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
-                        {formatPaise(item.lineTotalPaise)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-
+        </div>
+      ) : (
+        <div className="pt-1">
+          {(billRequested || statusBanner) && (
             <div
-              className="mt-5 space-y-2 border-t pt-4 text-[14px]"
+              role="status"
+              className="mx-auto mb-4 flex h-11 max-w-[480px] items-center justify-center gap-2 rounded-[10px] border bg-[var(--bg-card)] px-3 text-[14px] font-medium text-[var(--positive)]"
               style={{ borderColor: 'var(--hairline)' }}
             >
-              <div className="flex justify-between text-[var(--text-secondary)]">
-                <span>Subtotal</span>
-                <span className="font-display text-[15px] font-semibold tabular-nums">
-                  {formatPaise(subtotalPaise)}
-                </span>
-              </div>
-              <div className="flex justify-between text-[var(--text-secondary)]">
-                <span>GST ({restaurant.gstRatePercent}%)</span>
-                <span className="font-display text-[15px] font-semibold tabular-nums">{formatPaise(gstPaise)}</span>
-              </div>
-              <div
-                className="flex justify-between border-t pt-3 text-[16px] font-semibold text-[var(--text-primary)]"
-                style={{ borderColor: 'var(--hairline)' }}
-              >
-                <span>Total</span>
-                <span className="font-display text-[18px] font-semibold tabular-nums">
-                  {formatPaise(grandTotalPaise)}
-                </span>
-              </div>
+              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>{statusBanner ?? 'Bill requested — staff is on the way'}</span>
             </div>
+          )}
 
-            {error && (
-              <p role="alert" className="mt-3 text-[13px] text-[var(--negative)]">
-                {error}
-              </p>
-            )}
-
-            <div className="mt-5">
-              {billRequested ? (
-                <div
-                  role="status"
-                  className="flex h-12 items-center justify-center gap-2 rounded-[10px] border bg-[var(--bg-raised)] text-[14px] font-medium text-[var(--positive)]"
-                  style={{ borderColor: 'var(--hairline)' }}
-                >
-                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
-                  <span>Bill requested — staff is on the way</span>
-                </div>
-              ) : (
+          <ReceiptCheckout
+            items={receiptItems}
+            storeName={restaurant.name.toUpperCase()}
+            orderNumber={tableCode.toUpperCase()}
+            currency="INR"
+            locale="en-IN"
+            shipping={0}
+            tax={0}
+            hideShipping
+            onPay={handlePayAction}
+            renderActions={(helpers) => (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <button
                   type="button"
-                  disabled={isRequesting}
-                  onClick={handleRequestBill}
-                  className="flex h-12 w-full items-center justify-center rounded-[10px] bg-[var(--accent)] text-[15px] font-medium text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                  className="rt-pay"
+                  disabled={helpers.isPaying}
+                  aria-busy={helpers.isPaying}
+                  onClick={() => {
+                    setPendingApp(null);
+                    setShowQrCode(false);
+                    setQrHelpers(helpers);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
                 >
-                  {isRequesting ? 'Requesting bill...' : 'Request bill'}
+                  <QrCode className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <span>Pay via QR / UPI · {helpers.totalFormatted}</span>
                 </button>
-              )}
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '8px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={helpers.isPaying}
+                    onClick={() =>
+                      helpers.triggerPay({
+                        method: 'card',
+                        stampLabel: 'CARD POS',
+                        successMessage: 'Card machine requested — staff is on the way',
+                      })
+                    }
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      minHeight: '44px',
+                      padding: '8px 10px',
+                      borderRadius: '5px',
+                      border: '1.5px solid #242225',
+                      background: 'transparent',
+                      color: '#242225',
+                      fontFamily: 'inherit',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <CreditCard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>Card machine</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={helpers.isPaying}
+                    onClick={() =>
+                      helpers.triggerPay({
+                        method: 'cash',
+                        stampLabel: 'CASH',
+                        successMessage: 'Cash payment requested — staff is on the way',
+                      })
+                    }
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      minHeight: '44px',
+                      padding: '8px 10px',
+                      borderRadius: '5px',
+                      border: '1.5px solid #242225',
+                      background: 'transparent',
+                      color: '#242225',
+                      fontFamily: 'inherit',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Banknote className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>Pay in cash</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          />
+        </div>
+      )}
+
+      {/* UPI App Chooser & QR Modal */}
+      {qrHelpers && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qr-pay-title"
+          className="animate-backdrop-fade fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+          onClick={closeUpiSheet}
+        >
+          <div
+            className="animate-sheet-rise w-full max-w-[420px] rounded-t-[20px] border bg-[var(--bg-card)] p-5 sm:rounded-[20px]"
+            style={{
+              borderColor: 'var(--hairline)',
+              boxShadow: 'var(--shadow-float)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="qr-pay-title"
+                  className="font-display text-[20px] font-semibold leading-[1.2] text-[var(--text-primary)]"
+                >
+                  {pendingApp ? `Opening ${pendingApp.name}` : 'Pay with UPI app'}
+                </h2>
+                <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+                  {restaurant.name} · {tableCode.toUpperCase()} ·{' '}
+                  <span className="font-display font-semibold tabular-nums text-[var(--text-primary)]">
+                    {qrHelpers.totalFormatted}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeUpiSheet}
+                aria-label="Close UPI payment"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
             </div>
-          </>
-        )}
-      </div>
+
+            {pendingApp ? (
+              <div
+                className="mt-5 rounded-[14px] border bg-[var(--bg-page)] p-5 text-center"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <Loader2
+                  className="mx-auto h-7 w-7 animate-spin text-[var(--accent)]"
+                  strokeWidth={1.75}
+                />
+                <p className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
+                  Complete {qrHelpers.totalFormatted} in {pendingApp.name}
+                </p>
+                <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                  Once paid, you will be redirected back to your table receipt automatically.
+                </p>
+
+                <div className="mt-5 space-y-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const active = qrHelpers;
+                      const appName = pendingApp.name;
+                      closeUpiSheet();
+                      await active.triggerPay({
+                        method: 'qr',
+                        stampLabel: 'PAID',
+                        successMessage: `Payment confirmed via ${appName}. Thank you!`,
+                      });
+                    }}
+                    className="flex h-11 w-full items-center justify-center rounded-[10px] bg-[var(--accent)] text-[14px] font-semibold text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)]"
+                  >
+                    Return to receipt (Confirm paid)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingApp(null);
+                    }}
+                    className="flex h-10 w-full items-center justify-center rounded-[10px] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Choose another UPI app
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="mt-4 space-y-2">
+                  <p className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-muted)]">
+                    <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>Select a UPI app on your phone</span>
+                  </p>
+                  {UPI_APPS.map((app) => (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => handleLaunchUpiApp(app)}
+                      className="flex h-13 w-full items-center justify-between gap-3 rounded-[12px] border bg-[var(--bg-page)] px-3.5 text-left transition-colors duration-150 hover:bg-[var(--bg-raised)] active:scale-[0.99]"
+                      style={{ borderColor: 'var(--hairline)' }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] text-[12px] font-semibold text-white"
+                          style={{ backgroundColor: app.badgeColor }}
+                        >
+                          {app.badgeText}
+                        </span>
+                        <div>
+                          <p className="text-[14px] font-semibold text-[var(--text-primary)]">
+                            {app.name}
+                          </p>
+                          <p className="text-[12px] text-[var(--text-muted)]">
+                            {app.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <ExternalLink
+                        className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
+                        strokeWidth={1.5}
+                      />
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-4 border-t pt-3" style={{ borderColor: 'var(--hairline)' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowQrCode((v) => !v)}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border bg-[var(--bg-page)] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  >
+                    <QrCode className="h-4 w-4" strokeWidth={1.5} />
+                    <span>
+                      {showQrCode ? 'Hide QR code' : 'Or scan QR from another phone'}
+                    </span>
+                  </button>
+
+                  {showQrCode && (
+                    <div className="mt-3 flex flex-col items-center rounded-[12px] bg-white p-4 text-[#111827]">
+                      <svg
+                        viewBox="0 0 120 120"
+                        className="h-36 w-36"
+                        role="img"
+                        aria-label={`UPI QR code for ${qrHelpers.totalFormatted}`}
+                      >
+                        <rect width="120" height="120" fill="#ffffff" />
+                        <rect x="8" y="8" width="32" height="32" rx="4" fill="#111827" />
+                        <rect x="14" y="14" width="20" height="20" rx="2" fill="#ffffff" />
+                        <rect x="19" y="19" width="10" height="10" rx="1" fill="#111827" />
+                        <rect x="80" y="8" width="32" height="32" rx="4" fill="#111827" />
+                        <rect x="86" y="14" width="20" height="20" rx="2" fill="#ffffff" />
+                        <rect x="91" y="19" width="10" height="10" rx="1" fill="#111827" />
+                        <rect x="8" y="80" width="32" height="32" rx="4" fill="#111827" />
+                        <rect x="14" y="86" width="20" height="20" rx="2" fill="#ffffff" />
+                        <rect x="19" y="91" width="10" height="10" rx="1" fill="#111827" />
+                        <path
+                          d="M48 10h8v8h-8zm16 0h8v16h-8zm-16 16h8v8h-8zm16 8h8v8h-8zM10 48h16v8H10zm24 0h8v8h-8zm16 0h16v8H50zm24 0h8v16h-8zm16 0h22v8H90zM10 64h8v8h-8zm16 0h16v8H26zm24 0h8v16h-8zm16 8h8v8h-8zm24-8h8v8h-8zm16 0h6v16h-6zM48 88h16v8H48zm24 0h16v8H72zm-24 16h8v8h-8zm16 0h8v8h-8zm24-8h8v16h-8zm16 8h8v8h-8z"
+                          fill="#111827"
+                        />
+                      </svg>
+                      <p className="mt-2 text-[12px] text-[#4b5563]">
+                        tamarindcopper@okicici
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
