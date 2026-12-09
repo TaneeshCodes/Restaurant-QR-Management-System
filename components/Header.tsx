@@ -1,7 +1,6 @@
 'use client';
 
 import { Moon, Receipt, Search, Sun, UtensilsCrossed, X } from 'lucide-react';
-import Image from 'next/image';
 import type { ActiveScreen } from '@/lib/store/useMenuStore';
 import type { Restaurant } from '@/types';
 
@@ -34,42 +33,41 @@ export function Header({
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-[var(--bg-card)]"
+      className="border-b bg-[var(--bg-card)]"
       style={{ borderColor: 'var(--hairline)' }}
     >
-      <div className="mx-auto max-w-[480px] px-4 pb-2.5 pt-2.5">
+      <div className="mx-auto max-w-5xl px-4 pb-2.5 pt-3 sm:px-6">
         {/* Top identity row */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onChangeScreen('menu')}
-            className="flex min-w-0 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="flex min-w-0 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
-            <div
-              className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[9px] border bg-[var(--bg-raised)]"
-              style={{ borderColor: 'var(--hairline)' }}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 28 24"
+              fill="none"
+              className="h-5 w-6 shrink-0 text-[var(--text-primary)]"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <Image
-                src={restaurant.logoUrl}
-                alt={restaurant.name}
-                fill
-                sizes="36px"
-                className="object-cover"
-              />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-[15px] font-semibold leading-5 text-[var(--text-primary)]">
-                {restaurant.name}
-              </h1>
-              <p className="truncate text-[12px] leading-4 text-[var(--text-muted)]">
-                {restaurant.cuisine}
-              </p>
-            </div>
+              <path d="M3 19h22" />
+              <path d="M5 19a9 9 0 0 1 18 0" />
+              <path d="M14 10V7.5" />
+              <path d="M12.5 4.5c0-.8.7-1.5.7-2.2" />
+              <path d="M15.5 4.5c0-.8.7-1.5.7-2.2" />
+            </svg>
+            <h1 className="font-display truncate whitespace-nowrap text-[18px] font-semibold leading-[1.2] text-[var(--text-primary)] sm:text-[20px]">
+              {restaurant.name}
+            </h1>
           </button>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span
-              className="inline-flex h-8 items-center rounded-[8px] border bg-[var(--bg-raised)] px-2.5 font-mono text-[12px] font-medium text-[var(--text-primary)]"
+              className="inline-flex h-9 items-center rounded-full border bg-[var(--bg-raised)] px-2.5 text-[12px] font-medium tabular-nums text-[var(--text-primary)] sm:px-3"
               style={{ borderColor: 'var(--hairline)' }}
             >
               {formattedTable}
@@ -79,7 +77,7 @@ export function Header({
               type="button"
               onClick={onToggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[9px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               style={{ borderColor: 'var(--hairline)' }}
             >
               {isDark ? (
@@ -93,16 +91,16 @@ export function Header({
 
         {/* Always-visible search bar on menu screen */}
         {activeScreen === 'menu' && (
-          <div className="mt-2.5">
+          <div className="mt-3">
             <label htmlFor="menu-search" className="sr-only">
               Search dishes
             </label>
             <div
-              className="flex h-10 items-center gap-2 rounded-full border bg-[var(--bg-page)] px-3.5 focus-within:border-[var(--accent)]"
+              className="flex h-11 items-center gap-2.5 rounded-full border bg-[var(--bg-page)] px-4 focus-within:border-[var(--accent)]"
               style={{ borderColor: 'var(--hairline)' }}
             >
               <Search
-                className="h-4 w-4 shrink-0 text-[var(--accent)]"
+                className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
                 strokeWidth={1.75}
               />
               <input
@@ -110,7 +108,7 @@ export function Header({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder='Search "Paneer" or "Naan"'
+                placeholder="Search"
                 className="h-full w-full bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
               {searchQuery && (
@@ -132,16 +130,16 @@ export function Header({
       {(orderCount > 0 || activeScreen !== 'menu') && (
         <nav
           aria-label="Table sections"
-          className="mx-auto flex max-w-[480px] gap-2 border-t px-4 py-2"
+          className="mx-auto flex max-w-5xl gap-2 border-t px-4 py-2 sm:px-6"
           style={{ borderColor: 'var(--hairline)' }}
         >
           <button
             type="button"
             onClick={() => onChangeScreen('menu')}
-            className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] text-[14px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               activeScreen === 'menu'
-                ? 'bg-[var(--text-primary)] text-[var(--bg-card)]'
-                : 'bg-[var(--bg-raised)] text-[var(--text-secondary)]'
+                ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg-card)]'
+                : 'bg-[var(--bg-raised)] font-medium text-[var(--text-secondary)]'
             }`}
           >
             <UtensilsCrossed className="h-4 w-4" strokeWidth={1.5} />
@@ -150,15 +148,15 @@ export function Header({
           <button
             type="button"
             onClick={() => onChangeScreen('orders')}
-            className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] text-[14px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               activeScreen === 'orders'
-                ? 'bg-[var(--text-primary)] text-[var(--bg-card)]'
-                : 'bg-[var(--bg-raised)] text-[var(--text-secondary)]'
+                ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg-card)]'
+                : 'bg-[var(--bg-raised)] font-medium text-[var(--text-secondary)]'
             }`}
           >
             Orders
             {orderCount > 0 && (
-              <span className="font-mono text-[12px] tabular-nums opacity-80">
+              <span className="text-[13px] font-semibold tabular-nums">
                 {orderCount}
               </span>
             )}
@@ -166,10 +164,10 @@ export function Header({
           <button
             type="button"
             onClick={() => onChangeScreen('bill')}
-            className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] text-[14px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               activeScreen === 'bill'
-                ? 'bg-[var(--text-primary)] text-[var(--bg-card)]'
-                : 'bg-[var(--bg-raised)] text-[var(--text-secondary)]'
+                ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg-card)]'
+                : 'bg-[var(--bg-raised)] font-medium text-[var(--text-secondary)]'
             }`}
           >
             <Receipt className="h-4 w-4" strokeWidth={1.5} />

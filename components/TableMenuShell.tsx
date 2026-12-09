@@ -107,7 +107,9 @@ export function TableMenuShell({
   const isDark = themeOverride ? themeOverride === 'dark' : systemPrefersDark;
 
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
-  const scrollLockUntilRef = useRef<number>(0);
+  const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const scrollAnimFrameRef = useRef<number | null>(null);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
@@ -142,7 +144,7 @@ export function TableMenuShell({
     });
 
     if (menuData.categories[0]) {
-      setActiveCategoryId(menuData.categories[0].id);
+      setActiveCategoryId('all');
     }
   }, [restaurantSlug, tableCode, nfcToken, setInitialData]);
 
@@ -211,13 +213,20 @@ export function TableMenuShell({
       .filter((g) => g.items.length > 0);
   }, [menu, searchQuery, dietaryFilter, bestsellerOnly, chefsSpecialOnly]);
 
-  // Scroll-spy for sticky category tabs (skips during programmatic tab jumps)
+  // Scroll-spy for sticky category tabs (rAF-throttled, paused during programmatic jumps)
   useEffect(() => {
     if (activeScreen !== 'menu' || filteredGroups.length === 0) return;
 
-    const handleScroll = () => {
-      if (Date.now() < scrollLockUntilRef.current) return;
-      const stickyOffset = (orders.length > 0 ? 146 : 102) + 64;
+    let ticking = false;
+    const updateActiveFromScroll = () => {
+      ticking = false;
+      if (isProgrammaticScrollRef.current) return;
+      if (window.scrollY < 48) {
+        setActiveCategoryId('all');
+        return;
+      }
+      const stickyHeight = stickyHeaderRef.current?.offsetHeight ?? 170;
+      const stickyOffset = stickyHeight + 20;
       let currentId = filteredGroups[0].category.id;
       for (const group of filteredGroups) {
         const el = sectionRefs.current[group.category.id];
@@ -228,25 +237,84 @@ export function TableMenuShell({
           }
         }
       }
-      setActiveCategoryId(currentId);
+      setActiveCategoryId((prev) => (prev === currentId ? prev : currentId));
+    };
+
+    const handleScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(updateActiveFromScroll);
+      }
+    };
+
+    const cancelProgrammaticOnUserInput = () => {
+      if (scrollAnimFrameRef.current !== null) {
+        cancelAnimationFrame(scrollAnimFrameRef.current);
+        scrollAnimFrameRef.current = null;
+        isProgrammaticScrollRef.current = false;
+      }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [activeScreen, filteredGroups, orders.length]);
+    window.addEventListener('wheel', cancelProgrammaticOnUserInput, { passive: true });
+    window.addEventListener('touchstart', cancelProgrammaticOnUserInput, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('wheel', cancelProgrammaticOnUserInput);
+      window.removeEventListener('touchstart', cancelProgrammaticOnUserInput);
+    };
+  }, [activeScreen, filteredGroups]);
+
+  const animateScrollToY = (targetY: number) => {
+    if (scrollAnimFrameRef.current !== null) {
+      cancelAnimationFrame(scrollAnimFrameRef.current);
+    }
+
+    const startY = window.scrollY;
+    const distance = targetY - startY;
+    if (Math.abs(distance) < 2) {
+      isProgrammaticScrollRef.current = false;
+      return;
+    }
+
+    isProgrammaticScrollRef.current = true;
+    const duration = Math.min(520, Math.max(280, Math.abs(distance) * 0.35));
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      // Smooth quartic ease-out rounded to whole pixels to prevent subpixel text/border shake
+      const eased = 1 - Math.pow(1 - t, 4);
+      window.scrollTo(0, Math.round(startY + distance * eased));
+
+      if (t < 1) {
+        scrollAnimFrameRef.current = requestAnimationFrame(step);
+      } else {
+        scrollAnimFrameRef.current = null;
+        isProgrammaticScrollRef.current = false;
+      }
+    };
+
+    scrollAnimFrameRef.current = requestAnimationFrame(step);
+  };
 
   const handleSelectCategory = (categoryId: string) => {
-    setCollapsedCategories((prev) => ({ ...prev, [categoryId]: false }));
     setActiveCategoryId(categoryId);
     setMenuJumpOpen(false);
-    scrollLockUntilRef.current = Date.now() + 650;
 
+    if (categoryId === 'all') {
+      animateScrollToY(0);
+      return;
+    }
+
+    setCollapsedCategories((prev) => ({ ...prev, [categoryId]: false }));
     requestAnimationFrame(() => {
       const el = sectionRefs.current[categoryId];
       if (el) {
-        const stickyOffset = (orders.length > 0 ? 146 : 102) + 57;
-        const y = el.getBoundingClientRect().top + window.scrollY - stickyOffset;
-        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        const stickyHeight = stickyHeaderRef.current?.offsetHeight ?? 170;
+        const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - stickyHeight);
+        animateScrollToY(y);
       }
     });
   };
@@ -263,46 +331,34 @@ export function TableMenuShell({
       .filter((c) => c.menuItemId === menuItemId)
       .reduce((sum, c) => sum + c.quantity, 0);
 
-  const handleQuickAdd = (item: MenuItem) => {
-    const hasCustomisation =
-      (item.variants && item.variants.length > 0) ||
-      (item.addOnGroups && item.addOnGroups.length > 0);
-    if (hasCustomisation) {
-      setEditingCartItem(null);
-      setCustomisingItem(item);
-      return;
-    }
+  const handleQuickAdd = useCallback((item: MenuItem) => {
+    setEditingCartItem(null);
+    setCustomisingItem(item);
+  }, []);
 
-    addCartItem(tableKey, {
-      cartKey: `${item.id}::base::::`,
-      menuItemId: item.id,
-      name: item.name,
-      dietaryType: item.dietaryType,
-      imageUrl: item.imageUrl,
-      addOnIds: [],
-      addOnNames: [],
-      unitPricePaise: item.pricePaise,
-      quantity: 1,
-    });
-  };
+  const handleIncrement = useCallback(
+    (item: MenuItem) => {
+      const matching = cartItems.filter((c) => c.menuItemId === item.id);
+      if (matching.length === 1 && !item.variants?.length && !item.addOnGroups?.length) {
+        updateCartQuantity(tableKey, matching[0].cartKey, 1);
+      } else {
+        setEditingCartItem(null);
+        setCustomisingItem(item);
+      }
+    },
+    [cartItems, tableKey, updateCartQuantity]
+  );
 
-  const handleIncrement = (item: MenuItem) => {
-    const matching = cartItems.filter((c) => c.menuItemId === item.id);
-    if (matching.length === 1 && !item.variants?.length && !item.addOnGroups?.length) {
-      updateCartQuantity(tableKey, matching[0].cartKey, 1);
-    } else {
-      setEditingCartItem(null);
-      setCustomisingItem(item);
-    }
-  };
-
-  const handleDecrement = (item: MenuItem) => {
-    const matching = cartItems.filter((c) => c.menuItemId === item.id);
-    if (matching.length > 0) {
-      const last = matching[matching.length - 1];
-      updateCartQuantity(tableKey, last.cartKey, -1);
-    }
-  };
+  const handleDecrement = useCallback(
+    (item: MenuItem) => {
+      const matching = cartItems.filter((c) => c.menuItemId === item.id);
+      if (matching.length > 0) {
+        const last = matching[matching.length - 1];
+        updateCartQuantity(tableKey, last.cartKey, -1);
+      }
+    },
+    [cartItems, tableKey, updateCartQuantity]
+  );
 
   const submitOrderToServer = async () => {
     if (!session) return;
@@ -367,24 +423,41 @@ export function TableMenuShell({
     (sum, i) => sum + i.unitPricePaise * i.quantity,
     0
   );
-  const hasNavStrip = orders.length > 0 || activeScreen !== 'menu';
+  const themeFontStyle = {
+    ...(restaurant.theme?.fonts?.display
+      ? { '--font-display': restaurant.theme.fonts.display }
+      : {}),
+    ...(restaurant.theme?.fonts?.body
+      ? { '--font-body': restaurant.theme.fonts.body }
+      : {}),
+  } as React.CSSProperties;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] pb-24">
-      <Header
-        restaurant={restaurant}
-        tableCode={tableCode}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        activeScreen={activeScreen}
-        onChangeScreen={setActiveScreen}
-        orderCount={orders.length}
-        isDark={isDark}
-        onToggleTheme={toggleTheme}
-      />
+    <div className="min-h-screen bg-[var(--bg-page)] pb-24" style={themeFontStyle}>
+      <div ref={stickyHeaderRef} className="sticky top-0 z-30">
+        <Header
+          restaurant={restaurant}
+          tableCode={tableCode}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeScreen={activeScreen}
+          onChangeScreen={setActiveScreen}
+          orderCount={orders.length}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+        />
+
+        {activeScreen === 'menu' && (
+          <CategoryTabs
+            categories={filteredGroups.map((g) => g.category)}
+            activeCategoryId={activeCategoryId}
+            onSelectCategory={handleSelectCategory}
+          />
+        )}
+      </div>
 
       {activeScreen === 'menu' && (
-        <main className="mx-auto max-w-[480px]">
+        <main className="mx-auto max-w-5xl">
           <TableStatusBanner state={session.state} proofs={session.proofs} />
 
           <FilterBar
@@ -394,13 +467,6 @@ export function TableMenuShell({
             onToggleBestseller={() => setBestsellerOnly((v) => !v)}
             chefsSpecialOnly={chefsSpecialOnly}
             onToggleChefsSpecial={() => setChefsSpecialOnly((v) => !v)}
-          />
-
-          <CategoryTabs
-            categories={filteredGroups.map((g) => g.category)}
-            activeCategoryId={activeCategoryId}
-            onSelectCategory={handleSelectCategory}
-            hasNavStrip={hasNavStrip}
           />
 
           {filteredGroups.length === 0 ? (
@@ -413,7 +479,7 @@ export function TableMenuShell({
               }}
             />
           ) : (
-            <div className="divide-y px-4" style={{ borderColor: 'var(--hairline)' }}>
+            <div className="divide-y px-4 sm:px-6" style={{ borderColor: 'var(--hairline)' }}>
               {filteredGroups.map(({ category, items }, groupIndex) => {
                 const isCollapsed = Boolean(collapsedCategories[category.id]);
                 return (
@@ -423,7 +489,7 @@ export function TableMenuShell({
                       sectionRefs.current[category.id] = node;
                     }}
                     aria-labelledby={`heading-${category.id}`}
-                    className="animate-fade-rise py-4"
+                    className="animate-fade-rise py-4 sm:py-5"
                     style={{
                       animationDelay: `${Math.min(groupIndex, 4) * 45}ms`,
                       borderColor: 'var(--hairline)',
@@ -438,11 +504,11 @@ export function TableMenuShell({
                       <div className="flex items-baseline gap-2">
                         <h2
                           id={`heading-${category.id}`}
-                          className="text-[18px] font-semibold leading-6 text-[var(--text-primary)]"
+                          className="font-display text-[22px] font-semibold leading-[1.2] tracking-[-0.01em] text-[var(--text-primary)] sm:text-[24px]"
                         >
                           {category.name}
                         </h2>
-                        <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+                        <span className="text-[13px] font-medium text-[var(--text-muted)] tabular-nums">
                           ({items.length})
                         </span>
                       </div>
@@ -460,7 +526,7 @@ export function TableMenuShell({
                     </button>
 
                     {!isCollapsed && (
-                      <div className="mt-1">
+                      <div className="mt-1 grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
                         {items.map((item, idx) => (
                           <MenuItemCard
                             key={item.id}
@@ -505,7 +571,7 @@ export function TableMenuShell({
       {/* Floating Menu quick-jump pill (bottom-right, shifts up when cart bar is visible) */}
       {activeScreen === 'menu' && filteredGroups.length > 0 && (
         <div
-          className={`pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-[480px] justify-end px-4 ${
+          className={`pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-5xl justify-end px-4 sm:px-6 ${
             cartCount > 0 ? 'bottom-20' : 'bottom-5'
           }`}
         >
@@ -586,7 +652,7 @@ export function TableMenuShell({
 
       {/* Sticky thumb-friendly bottom cart bar */}
       {cartCount > 0 && activeScreen === 'menu' && (
-        <div className="animate-sheet-rise fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] px-4 pb-4 pt-2">
+        <div className="animate-sheet-rise fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[520px] px-4 pb-4 pt-2">
           <button
             type="button"
             onClick={() => {
@@ -598,17 +664,17 @@ export function TableMenuShell({
           >
             <div className="flex items-center gap-2.5">
               <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.75} />
-              <span className="text-[14px] font-medium">
+              <span className="text-[15px] font-semibold">
                 {cartCount} {cartCount === 1 ? 'item' : 'items'}
               </span>
               <span aria-hidden="true" className="opacity-60">
                 ·
               </span>
-              <span className="font-mono text-[14px] font-medium tabular-nums">
+              <span className="font-display text-[16px] font-semibold tabular-nums">
                 {formatPaise(cartSubtotalPaise)}
               </span>
             </div>
-            <span className="text-[14px] font-semibold">View cart</span>
+            <span className="text-[15px] font-semibold">View cart</span>
           </button>
         </div>
       )}
@@ -616,17 +682,19 @@ export function TableMenuShell({
       {/* Item Customisation Bottom Sheet */}
       <ItemCustomisationSheet
         item={customisingItem}
+        menuItems={menu.items}
         editingCartItem={editingCartItem}
         onClose={() => {
           setCustomisingItem(null);
           setEditingCartItem(null);
         }}
-        onConfirm={(nextCartItem, replaceKey) => {
+        onConfirm={(nextCartItem, extraCartItems, replaceKey) => {
           if (replaceKey) {
             replaceCartItem(tableKey, replaceKey, nextCartItem);
           } else {
             addCartItem(tableKey, nextCartItem);
           }
+          extraCartItems.forEach((extra) => addCartItem(tableKey, extra));
           setCustomisingItem(null);
           setEditingCartItem(null);
         }}

@@ -43,7 +43,7 @@ export function OrderTrackingView({
 }: OrderTrackingViewProps) {
   if (orders.length === 0) {
     return (
-      <section className="mx-auto max-w-[480px] px-4 py-10 text-center">
+      <section className="mx-auto max-w-3xl px-4 py-10 text-center sm:px-6">
         <p className="text-[15px] font-medium text-[var(--text-primary)]">
           No orders placed yet
         </p>
@@ -65,7 +65,7 @@ export function OrderTrackingView({
   return (
     <section
       aria-label="Order tracking"
-      className="animate-fade-rise mx-auto max-w-[480px] space-y-4 px-4 pb-24 pt-4"
+      className="animate-fade-rise mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-4 sm:px-6"
     >
       <div className="flex items-center justify-between">
         <button
@@ -118,7 +118,7 @@ export function OrderTrackingView({
                   Placed at {placedTime}
                 </p>
               </div>
-              <span className="font-mono text-[15px] font-medium text-[var(--text-primary)] tabular-nums">
+              <span className="font-display text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
                 {formatPaise(order.totalPaise)}
               </span>
             </div>

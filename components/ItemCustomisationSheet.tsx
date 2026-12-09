@@ -9,13 +9,19 @@ import { VegMark } from './VegMark';
 
 interface ItemCustomisationSheetProps {
   item: MenuItem | null;
+  menuItems: MenuItem[];
   editingCartItem?: CartItem | null;
   onClose: () => void;
-  onConfirm: (cartItem: CartItem, replaceCartKey?: string) => void;
+  onConfirm: (
+    cartItem: CartItem,
+    extraCartItems: CartItem[],
+    replaceCartKey?: string
+  ) => void;
 }
 
 export function ItemCustomisationSheet({
   item,
+  menuItems,
   editingCartItem,
   onClose,
   onConfirm,
@@ -26,6 +32,7 @@ export function ItemCustomisationSheet({
     <ItemCustomisationContent
       key={`${item.id}::${editingCartItem?.cartKey ?? 'new'}`}
       item={item}
+      menuItems={menuItems}
       editingCartItem={editingCartItem}
       onClose={onClose}
       onConfirm={onConfirm}
@@ -35,6 +42,7 @@ export function ItemCustomisationSheet({
 
 function ItemCustomisationContent({
   item,
+  menuItems,
   editingCartItem,
   onClose,
   onConfirm,
@@ -126,14 +134,39 @@ function ItemCustomisationContent({
       }
     }
 
-    const sortedAddOnIds = flatSelectedAddOns.map((a) => a.id).sort();
+    const modifierAddOns = flatSelectedAddOns.filter((a) => !a.linkedMenuItemId);
+    const linkedAddOns = flatSelectedAddOns.filter((a) => Boolean(a.linkedMenuItemId));
+
+    const sortedModifierIds = modifierAddOns.map((a) => a.id).sort();
+    const modifierTotalPaise = modifierAddOns.reduce((sum, a) => sum + a.pricePaise, 0);
+    const primaryUnitPricePaise = basePricePaise + modifierTotalPaise;
     const cleanInstructions = instructions.trim();
     const cartKey = [
       item.id,
       selectedVariant?.id ?? 'base',
-      sortedAddOnIds.join(','),
+      sortedModifierIds.join(','),
       cleanInstructions,
     ].join('::');
+
+    const extraCartItems: CartItem[] = linkedAddOns.map((ao) => {
+      const linkedDish = menuItems.find((m) => m.id === ao.linkedMenuItemId);
+      const dishId = linkedDish?.id ?? ao.linkedMenuItemId!;
+      const defaultVar =
+        linkedDish?.variants?.find((v) => v.isDefault) ?? linkedDish?.variants?.[0];
+      return {
+        cartKey: `${dishId}::${defaultVar?.id ?? 'base'}::::`,
+        menuItemId: dishId,
+        name: linkedDish?.name ?? ao.name,
+        dietaryType: linkedDish?.dietaryType ?? ao.dietaryType ?? 'veg',
+        imageUrl: linkedDish?.imageUrl ?? ao.imageUrl ?? item.imageUrl,
+        variantId: defaultVar?.id,
+        variantName: defaultVar?.name,
+        addOnIds: [],
+        addOnNames: [],
+        unitPricePaise: defaultVar?.pricePaise ?? linkedDish?.pricePaise ?? ao.pricePaise,
+        quantity: 1,
+      };
+    });
 
     onConfirm(
       {
@@ -144,26 +177,27 @@ function ItemCustomisationContent({
         imageUrl: item.imageUrl,
         variantId: selectedVariant?.id,
         variantName: selectedVariant?.name,
-        addOnIds: sortedAddOnIds,
-        addOnNames: flatSelectedAddOns.map((a) => a.name),
-        unitPricePaise,
+        addOnIds: sortedModifierIds,
+        addOnNames: modifierAddOns.map((a) => a.name),
+        unitPricePaise: primaryUnitPricePaise,
         quantity,
         specialInstructions: cleanInstructions || undefined,
       },
+      extraCartItems,
       editingCartItem?.cartKey
     );
   };
 
   return (
     <div
-      className="animate-backdrop-fade fixed inset-0 z-[60] flex items-end justify-center bg-black/55"
+      className="animate-backdrop-fade fixed inset-0 z-[60] flex items-end justify-center bg-black/55 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="customise-title"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-rise flex max-h-[90vh] w-full max-w-[480px] flex-col rounded-t-[20px] border-t bg-[var(--bg-card)]"
+        className="animate-sheet-rise flex max-h-[90vh] w-full max-w-[520px] flex-col rounded-t-[20px] border-t bg-[var(--bg-card)] sm:max-h-[85vh] sm:rounded-[20px] sm:border"
         style={{
           borderColor: 'var(--hairline)',
           boxShadow: 'var(--shadow-float)',
@@ -193,7 +227,7 @@ function ItemCustomisationContent({
                 <VegMark type={item.dietaryType} />
                 <h2
                   id="customise-title"
-                  className="truncate text-[16px] font-semibold text-[var(--text-primary)]"
+                  className="font-display truncate text-[17px] font-semibold leading-[1.3] text-[var(--text-primary)]"
                 >
                   {item.name}
                 </h2>
@@ -241,7 +275,7 @@ function ItemCustomisationContent({
                         {variant.name}
                       </span>
                       <div className="flex items-center gap-3">
-                        <span className="font-mono text-[14px] text-[var(--text-primary)] tabular-nums">
+                        <span className="font-display text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
                           {formatPaise(variant.pricePaise)}
                         </span>
                         <span
@@ -321,7 +355,7 @@ function ItemCustomisationContent({
                         </div>
 
                         <div className="flex shrink-0 items-center gap-3">
-                          <span className="font-mono text-[13px] text-[var(--text-secondary)] tabular-nums">
+                          <span className="font-display text-[15px] font-semibold text-[var(--text-secondary)] tabular-nums">
                             {addOn.pricePaise > 0
                               ? formatPaise(addOn.pricePaise)
                               : 'Included'}
@@ -425,7 +459,7 @@ function ItemCustomisationContent({
             className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[var(--accent)] px-4 text-[15px] font-semibold text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <span>{editingCartItem ? 'Update item' : 'Add item'}</span>
-            <span className="font-mono tabular-nums">{formatPaise(lineTotalPaise)}</span>
+            <span className="font-display text-[16px] font-semibold tabular-nums">{formatPaise(lineTotalPaise)}</span>
           </button>
         </div>
       </div>

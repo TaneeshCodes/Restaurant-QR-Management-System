@@ -50,7 +50,7 @@ export function TableBillView({
   return (
     <section
       aria-label="My table bill"
-      className="animate-fade-rise mx-auto max-w-[480px] space-y-4 px-4 pb-24 pt-4"
+      className="animate-fade-rise mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-4 sm:px-6"
     >
       <div className="flex items-center justify-between">
         <button
@@ -78,7 +78,7 @@ export function TableBillView({
           style={{ borderColor: 'var(--hairline)' }}
         >
           <div>
-            <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">
+            <h2 className="font-display text-[22px] font-semibold leading-[1.2] text-[var(--text-primary)]">
               Table bill
             </h2>
             <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
@@ -122,7 +122,7 @@ export function TableBillView({
                           )}
                         </div>
                       </div>
-                      <span className="shrink-0 font-mono text-[var(--text-primary)] tabular-nums">
+                      <span className="font-display shrink-0 text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
                         {formatPaise(item.lineTotalPaise)}
                       </span>
                     </div>
@@ -137,20 +137,20 @@ export function TableBillView({
             >
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Subtotal</span>
-                <span className="font-mono tabular-nums">
+                <span className="font-display text-[15px] font-semibold tabular-nums">
                   {formatPaise(subtotalPaise)}
                 </span>
               </div>
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>GST ({restaurant.gstRatePercent}%)</span>
-                <span className="font-mono tabular-nums">{formatPaise(gstPaise)}</span>
+                <span className="font-display text-[15px] font-semibold tabular-nums">{formatPaise(gstPaise)}</span>
               </div>
               <div
                 className="flex justify-between border-t pt-3 text-[16px] font-semibold text-[var(--text-primary)]"
                 style={{ borderColor: 'var(--hairline)' }}
               >
                 <span>Total</span>
-                <span className="font-mono tabular-nums">
+                <span className="font-display text-[18px] font-semibold tabular-nums">
                   {formatPaise(grandTotalPaise)}
                 </span>
               </div>

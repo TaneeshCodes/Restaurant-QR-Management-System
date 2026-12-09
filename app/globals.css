@@ -1,80 +1,101 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #f7f4ee;
-  --bg-card: #fdfbf7;
-  --bg-raised: #efe9df;
-  --text-primary: #14110e;
-  --text-secondary: #38312a;
-  --text-muted: #574e45;
-  --hairline: rgba(20, 17, 14, 0.12);
-  --accent: #b84312;
-  --accent-hover: #9a360d;
+  --bg-page: #f5f7fa;
+  --bg-card: #ffffff;
+  --bg-raised: #eceff4;
+  --text-primary: #111827;
+  --text-secondary: #374151;
+  --text-muted: #525d70;
+  --text-description: rgba(17, 24, 39, 0.72);
+  --hairline: rgba(17, 24, 39, 0.1);
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-body: var(--font-figtree), var(--font-devanagari), system-ui, sans-serif;
+  --accent: #005ce6;
+  --accent-hover: #0047b3;
   --accent-fg: #ffffff;
-  --veg: #15803d;
-  --nonveg: #b91c1c;
+  --badge-accent-bg: rgba(0, 92, 230, 0.1);
+  --badge-red-bg: rgba(220, 38, 38, 0.1);
+  --veg: #16a34a;
+  --nonveg: #dc2626;
   --positive: #16a34a;
   --negative: #dc2626;
   --warning: #b45309;
-  --shadow-sm: 0 1px 2px rgba(26, 22, 18, 0.05);
-  --shadow-float: 0 8px 24px rgba(26, 22, 18, 0.09);
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
+  --shadow-float: 0 8px 24px rgba(17, 24, 39, 0.1);
   --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --bg-page: #161513;
-  --bg-card: #1c1a18;
-  --bg-raised: #262421;
-  --text-primary: #f7f3eb;
-  --text-secondary: #d4cdc2;
-  --text-muted: #aca59a;
-  --hairline: rgba(247, 243, 235, 0.12);
-  --accent: #ea6828;
-  --accent-hover: #f27c42;
-  --accent-fg: #161513;
-  --veg: #4cc38a;
-  --nonveg: #e5484d;
-  --positive: #4cc38a;
-  --negative: #e5484d;
+  --bg-page: #0d0f13;
+  --bg-card: #13161c;
+  --bg-raised: #1d212a;
+  --text-primary: #f3f5f8;
+  --text-secondary: #cfd5df;
+  --text-muted: #98a2b3;
+  --text-description: rgba(243, 245, 248, 0.72);
+  --hairline: rgba(243, 245, 248, 0.11);
+  --accent: #2584ff;
+  --accent-hover: #4799ff;
+  --accent-fg: #080b10;
+  --badge-accent-bg: rgba(37, 132, 255, 0.16);
+  --badge-red-bg: rgba(239, 68, 68, 0.16);
+  --veg: #22c55e;
+  --nonveg: #ef4444;
+  --positive: #22c55e;
+  --negative: #ef4444;
   --warning: #eab308;
   --shadow-sm: none;
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --bg-page: #161513;
-    --bg-card: #1c1a18;
-    --bg-raised: #262421;
-    --text-primary: #f7f3eb;
-    --text-secondary: #d4cdc2;
-    --text-muted: #aca59a;
-    --hairline: rgba(247, 243, 235, 0.12);
-    --accent: #ea6828;
-    --accent-hover: #f27c42;
-    --accent-fg: #161513;
-    --veg: #4cc38a;
-    --nonveg: #e5484d;
-    --positive: #4cc38a;
-    --negative: #e5484d;
+    --bg-page: #0d0f13;
+    --bg-card: #13161c;
+    --bg-raised: #1d212a;
+    --text-primary: #f3f5f8;
+    --text-secondary: #cfd5df;
+    --text-muted: #98a2b3;
+    --text-description: rgba(243, 245, 248, 0.72);
+    --hairline: rgba(243, 245, 248, 0.11);
+    --accent: #2584ff;
+    --accent-hover: #4799ff;
+    --accent-fg: #080b10;
+    --badge-accent-bg: rgba(37, 132, 255, 0.16);
+    --badge-red-bg: rgba(239, 68, 68, 0.16);
+    --veg: #22c55e;
+    --nonveg: #ef4444;
+    --positive: #22c55e;
+    --negative: #ef4444;
     --warning: #eab308;
     --shadow-sm: none;
-    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
   }
 }
 
 @theme inline {
-  --font-sans: var(--font-instrument-sans), system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
+  font-size: 16px;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  font-optical-sizing: auto;
+  text-wrap: balance;
 }
 
 .tabular-nums {

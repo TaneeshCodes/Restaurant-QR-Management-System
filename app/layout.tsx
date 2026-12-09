@@ -1,18 +1,25 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
+import { Figtree, Fraunces, Noto_Sans_Devanagari } from 'next/font/google';
 import './globals.css';
 
-const instrumentSans = Instrument_Sans({
-  variable: '--font-instrument-sans',
+const fraunces = Fraunces({
+  variable: '--font-fraunces',
+  subsets: ['latin'],
+  axes: ['opsz'],
+  display: 'swap',
+});
+
+const figtree = Figtree({
+  variable: '--font-figtree',
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: '--font-jetbrains-mono',
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: '--font-devanagari',
+  subsets: ['devanagari'],
+  weight: ['400', '500', '600'],
   display: 'swap',
 });
 
@@ -26,8 +33,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7f4ee' },
-    { media: '(prefers-color-scheme: dark)', color: '#161513' },
+    { media: '(prefers-color-scheme: light)', color: '#f5f7fa' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d0f13' },
   ],
 };
 
@@ -35,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${instrumentSans.variable} ${jetbrainsMono.variable} h-full`}
+      className={`${fraunces.variable} ${figtree.variable} ${notoDevanagari.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col selection:bg-[var(--accent)] selection:text-[var(--accent-fg)]">

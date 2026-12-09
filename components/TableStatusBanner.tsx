@@ -13,7 +13,7 @@ export function TableStatusBanner({ state, proofs }: TableStatusBannerProps) {
     return (
       <div
         role="status"
-        className="mx-4 mt-3 flex items-start gap-3 rounded-[12px] border bg-[var(--bg-raised)] px-4 py-3"
+        className="mx-4 mt-3 flex items-start gap-3 rounded-[12px] border bg-[var(--bg-raised)] px-4 py-3 sm:mx-6"
         style={{ borderColor: 'var(--hairline)' }}
       >
         <Lock
@@ -30,7 +30,7 @@ export function TableStatusBanner({ state, proofs }: TableStatusBannerProps) {
   if (!hasPresenceProof) return null;
 
   return (
-    <div className="mx-4 mt-3 flex items-center justify-between gap-2">
+    <div className="mx-4 mt-3 flex items-center justify-between gap-2 sm:mx-6">
       <div
         className="inline-flex items-center gap-1.5 rounded-[6px] border bg-[var(--bg-card)] px-2.5 py-1 text-[12px] leading-4 text-[var(--text-secondary)]"
         style={{ borderColor: 'var(--hairline)' }}

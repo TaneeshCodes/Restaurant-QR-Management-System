@@ -28,6 +28,82 @@ const ACCOMPANIMENT_CHUTNEY_GROUP: AddOnGroup = {
   ],
 };
 
+const ACCOMPANIMENT_STARTERS_GROUP: AddOnGroup = {
+  id: 'grp-add-starters',
+  name: 'Add Starters',
+  required: false,
+  minSelect: 0,
+  maxSelect: 3,
+  addOns: [
+    {
+      id: 'ao-add-paneer-tikka',
+      name: 'Charcoal Paneer Tikka',
+      pricePaise: 34500,
+      dietaryType: 'veg',
+      imageUrl: '/images/dishes/paneer-tikka.jpg',
+      linkedMenuItemId: 'item-paneer-tikka',
+    },
+    {
+      id: 'ao-add-galouti',
+      name: 'Lucknowi Mutton Galouti',
+      pricePaise: 46500,
+      dietaryType: 'non_veg',
+      imageUrl: '/images/dishes/galouti-kebab.jpg',
+      linkedMenuItemId: 'item-galouti-kebab',
+    },
+    {
+      id: 'ao-add-ghee-chicken',
+      name: 'Ghee Roast Chicken Bites',
+      pricePaise: 39500,
+      dietaryType: 'non_veg',
+      imageUrl: '/images/dishes/galouti-kebab.jpg',
+      linkedMenuItemId: 'item-gunpowder-chicken',
+    },
+  ],
+};
+
+const ACCOMPANIMENT_CURRIES_GROUP: AddOnGroup = {
+  id: 'grp-add-curries',
+  name: 'Add Main Course',
+  required: false,
+  minSelect: 0,
+  maxSelect: 3,
+  addOns: [
+    {
+      id: 'ao-add-dal-makhani',
+      name: '24-Hour Copper Dal Makhani',
+      pricePaise: 36500,
+      dietaryType: 'veg',
+      imageUrl: '/images/dishes/dal-makhani.jpg',
+      linkedMenuItemId: 'item-dal-makhani',
+    },
+    {
+      id: 'ao-add-paneer-lababdar',
+      name: 'Paneer Lababdar',
+      pricePaise: 38500,
+      dietaryType: 'veg',
+      imageUrl: '/images/dishes/butter-chicken.jpg',
+      linkedMenuItemId: 'item-paneer-lababdar',
+    },
+    {
+      id: 'ao-add-butter-chicken',
+      name: 'Old Delhi Butter Chicken',
+      pricePaise: 48500,
+      dietaryType: 'non_veg',
+      imageUrl: '/images/dishes/butter-chicken.jpg',
+      linkedMenuItemId: 'item-butter-chicken',
+    },
+    {
+      id: 'ao-add-laal-maas',
+      name: 'Rajasthani Laal Maas',
+      pricePaise: 56500,
+      dietaryType: 'non_veg',
+      imageUrl: '/images/dishes/butter-chicken.jpg',
+      linkedMenuItemId: 'item-laal-maas',
+    },
+  ],
+};
+
 const ACCOMPANIMENT_BREADS_GROUP: AddOnGroup = {
   id: 'grp-add-breads',
   name: 'Add Breads & Rice',
@@ -41,6 +117,7 @@ const ACCOMPANIMENT_BREADS_GROUP: AddOnGroup = {
       pricePaise: 5500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/garlic-naan.jpg',
+      linkedMenuItemId: 'item-tandoori-roti',
     },
     {
       id: 'ao-add-naan',
@@ -48,6 +125,7 @@ const ACCOMPANIMENT_BREADS_GROUP: AddOnGroup = {
       pricePaise: 9500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/garlic-naan.jpg',
+      linkedMenuItemId: 'item-garlic-naan',
     },
     {
       id: 'ao-add-paratha',
@@ -55,6 +133,7 @@ const ACCOMPANIMENT_BREADS_GROUP: AddOnGroup = {
       pricePaise: 8500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/garlic-naan.jpg',
+      linkedMenuItemId: 'item-lachha-paratha',
     },
     {
       id: 'ao-add-jeera',
@@ -79,6 +158,7 @@ const ACCOMPANIMENT_DRINKS_GROUP: AddOnGroup = {
       pricePaise: 12500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/mint-shikanji.jpg',
+      linkedMenuItemId: 'item-mint-shikanji',
     },
     {
       id: 'ao-add-kokum',
@@ -86,6 +166,7 @@ const ACCOMPANIMENT_DRINKS_GROUP: AddOnGroup = {
       pricePaise: 14500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/kokum-fizz.jpg',
+      linkedMenuItemId: 'item-kokum-fizz',
     },
     {
       id: 'ao-add-lassi',
@@ -93,6 +174,7 @@ const ACCOMPANIMENT_DRINKS_GROUP: AddOnGroup = {
       pricePaise: 16500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/mango-lassi.jpg',
+      linkedMenuItemId: 'item-mango-lassi',
     },
     {
       id: 'ao-add-chai',
@@ -100,6 +182,7 @@ const ACCOMPANIMENT_DRINKS_GROUP: AddOnGroup = {
       pricePaise: 9500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/masala-chai.jpg',
+      linkedMenuItemId: 'item-masala-chai',
     },
   ],
 };
@@ -117,6 +200,7 @@ const ACCOMPANIMENT_DESSERT_GROUP: AddOnGroup = {
       pricePaise: 18500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/gulab-jamun.jpg',
+      linkedMenuItemId: 'item-gulab-jamun',
     },
     {
       id: 'ao-add-rasmalai',
@@ -124,6 +208,7 @@ const ACCOMPANIMENT_DESSERT_GROUP: AddOnGroup = {
       pricePaise: 21500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/rasmalai.jpg',
+      linkedMenuItemId: 'item-rasmalai',
     },
     {
       id: 'ao-add-kulfi',
@@ -131,6 +216,7 @@ const ACCOMPANIMENT_DESSERT_GROUP: AddOnGroup = {
       pricePaise: 19500,
       dietaryType: 'veg',
       imageUrl: '/images/dishes/kulfi.jpg',
+      linkedMenuItemId: 'item-kulfi-falooda',
     },
   ],
 };
@@ -162,7 +248,12 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
       { id: 'var-paneer-reg', name: 'Regular (6 pcs)', pricePaise: 34500, isDefault: true },
       { id: 'var-paneer-lg', name: 'Sharing (10 pcs)', pricePaise: 52000 },
     ],
-    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
   },
   {
     id: 'item-galouti-kebab',
@@ -176,7 +267,12 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     dietaryType: 'non_veg',
     spiceLevel: 'medium',
     isChefsSpecial: true,
-    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
   },
   {
     id: 'item-lotus-stem',
@@ -189,7 +285,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     blurDataUrl: WARM_BLUR_DATA_URL,
     dietaryType: 'veg',
     spiceLevel: 'hot',
-    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+    addOnGroups: [ACCOMPANIMENT_CURRIES_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
   },
   {
     id: 'item-gunpowder-chicken',
@@ -203,7 +299,12 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     dietaryType: 'non_veg',
     spiceLevel: 'hot',
     isBestseller: true,
-    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
   },
 
   // Main Course (6 items)
@@ -247,6 +348,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
         ],
       },
       ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
       ACCOMPANIMENT_DRINKS_GROUP,
       ACCOMPANIMENT_DESSERT_GROUP,
     ],
@@ -267,6 +369,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     suggestedPairIds: ['item-lachha-paratha', 'item-tandoori-roti'],
     addOnGroups: [
       ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
       ACCOMPANIMENT_DRINKS_GROUP,
       ACCOMPANIMENT_DESSERT_GROUP,
     ],
@@ -286,6 +389,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     suggestedPairIds: ['item-tandoori-roti', 'item-garlic-naan'],
     addOnGroups: [
       ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
       ACCOMPANIMENT_DRINKS_GROUP,
       ACCOMPANIMENT_DESSERT_GROUP,
     ],
@@ -304,6 +408,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     suggestedPairIds: ['item-tandoori-roti', 'item-garlic-naan'],
     addOnGroups: [
       ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
       ACCOMPANIMENT_DRINKS_GROUP,
       ACCOMPANIMENT_DESSERT_GROUP,
     ],
@@ -365,7 +470,13 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
       { id: 'var-naan-1', name: 'Single', pricePaise: 9500, isDefault: true },
       { id: 'var-naan-basket', name: 'Basket of 3', pricePaise: 26500 },
     ],
-    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP],
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+      ACCOMPANIMENT_DESSERT_GROUP,
+    ],
   },
   {
     id: 'item-lachha-paratha',
@@ -377,7 +488,13 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     imageUrl: '/images/dishes/garlic-naan.jpg',
     blurDataUrl: WARM_BLUR_DATA_URL,
     dietaryType: 'veg',
-    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP],
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+      ACCOMPANIMENT_DESSERT_GROUP,
+    ],
   },
   {
     id: 'item-tandoori-roti',
@@ -402,6 +519,10 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
         ],
       },
       ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+      ACCOMPANIMENT_DESSERT_GROUP,
     ],
   },
   {
@@ -416,7 +537,13 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     dietaryType: 'veg',
     spiceLevel: 'medium',
     isChefsSpecial: true,
-    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP],
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_CURRIES_GROUP,
+      ACCOMPANIMENT_STARTERS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+      ACCOMPANIMENT_DESSERT_GROUP,
+    ],
   },
 
   // Desserts (5 items)

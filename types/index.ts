@@ -23,6 +23,13 @@ export type OrderStatus =
   | 'FLAGGED'
   | 'BLOCKED';
 
+export interface RestaurantTheme {
+  fonts?: {
+    display?: string;
+    body?: string;
+  };
+}
+
 export interface Restaurant {
   id: string;
   slug: string;
@@ -33,6 +40,7 @@ export interface Restaurant {
   gstRatePercent: number;
   serviceChargePercent: number;
   currency: 'INR';
+  theme?: RestaurantTheme;
 }
 
 export interface Variant {
@@ -50,6 +58,8 @@ export interface AddOn {
   pricePaise: number;
   dietaryType?: DietaryType;
   imageUrl?: string;
+  /** If set, selecting this add-on adds the linked menu item as its own cart row */
+  linkedMenuItemId?: string;
 }
 
 export interface AddOnGroup {

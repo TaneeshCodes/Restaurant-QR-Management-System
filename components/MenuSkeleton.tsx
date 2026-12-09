@@ -3,7 +3,7 @@ export function MenuSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading menu"
-      className="mx-auto max-w-[480px] space-y-4 px-4 py-4"
+      className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6"
     >
       {/* Header skeleton */}
       <div className="flex h-14 items-center justify-between">
@@ -25,7 +25,7 @@ export function MenuSkeleton() {
       </div>
 
       {/* Dish cards skeleton */}
-      <div className="space-y-3 pt-2">
+      <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
         {[1, 2, 3, 4].map((n) => (
           <div
             key={n}

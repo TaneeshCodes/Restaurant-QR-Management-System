@@ -70,14 +70,14 @@ export function CartSheet({
 
   return (
     <div
-      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50"
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cart-sheet-title"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-rise flex max-h-[88vh] w-full max-w-[480px] flex-col rounded-t-[20px] border-t bg-[var(--bg-card)]"
+        className="animate-sheet-rise flex max-h-[88vh] w-full max-w-[520px] flex-col rounded-t-[20px] border-t bg-[var(--bg-card)] sm:max-h-[85vh] sm:rounded-[20px] sm:border"
         style={{
           borderColor: 'var(--hairline)',
           boxShadow: 'var(--shadow-float)',
@@ -91,7 +91,7 @@ export function CartSheet({
           <div>
             <h2
               id="cart-sheet-title"
-              className="text-[16px] font-semibold text-[var(--text-primary)]"
+              className="font-display text-[20px] font-semibold leading-[1.2] text-[var(--text-primary)]"
             >
               Your order
             </h2>
@@ -141,7 +141,7 @@ export function CartSheet({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <VegMark type={item.dietaryType} />
-                        <span className="truncate text-[14px] font-medium text-[var(--text-primary)]">
+                        <span className="font-display truncate text-[16px] font-medium leading-[1.3] text-[var(--text-primary)]">
                           {item.name}
                         </span>
                       </div>
@@ -160,7 +160,7 @@ export function CartSheet({
                     </div>
                   </div>
 
-                  <span className="shrink-0 font-mono text-[14px] font-medium text-[var(--text-primary)] tabular-nums">
+                  <span className="font-display shrink-0 text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
                     {formatPaise(item.unitPricePaise * item.quantity)}
                   </span>
                 </div>
@@ -250,7 +250,7 @@ export function CartSheet({
                             {pair.name}
                           </span>
                         </div>
-                        <span className="mt-0.5 block font-mono text-[12px] text-[var(--text-secondary)] tabular-nums">
+                        <span className="font-display mt-0.5 block text-[15px] font-semibold text-[var(--text-secondary)] tabular-nums">
                           {formatPaise(pair.pricePaise)}
                         </span>
                       </div>
@@ -273,23 +273,23 @@ export function CartSheet({
 
           {items.length > 0 && (
             <div
-              className="space-y-2 rounded-[12px] border bg-[var(--bg-page)] p-3.5 text-[13px]"
+              className="space-y-2 rounded-[12px] border bg-[var(--bg-page)] p-3.5 text-[14px]"
               style={{ borderColor: 'var(--hairline)' }}
             >
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Subtotal</span>
-                <span className="font-mono tabular-nums">{formatPaise(subtotalPaise)}</span>
+                <span className="font-display text-[15px] font-semibold tabular-nums">{formatPaise(subtotalPaise)}</span>
               </div>
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Estimated GST ({gstRatePercent}%)</span>
-                <span className="font-mono tabular-nums">{formatPaise(gstPaise)}</span>
+                <span className="font-display text-[15px] font-semibold tabular-nums">{formatPaise(gstPaise)}</span>
               </div>
               <div
-                className="flex justify-between border-t pt-2 text-[15px] font-medium text-[var(--text-primary)]"
+                className="flex justify-between border-t pt-2 text-[15px] font-semibold text-[var(--text-primary)]"
                 style={{ borderColor: 'var(--hairline)' }}
               >
                 <span>Estimated total</span>
-                <span className="font-mono tabular-nums">{formatPaise(totalPaise)}</span>
+                <span className="font-display text-[16px] font-semibold tabular-nums">{formatPaise(totalPaise)}</span>
               </div>
             </div>
           )}
@@ -310,18 +310,25 @@ export function CartSheet({
               type="button"
               disabled={isClosed || isSubmitting}
               onClick={onPlaceOrder}
-              className={`flex h-12 w-full items-center justify-center rounded-[10px] px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`flex h-12 w-full items-center justify-center gap-1.5 rounded-[10px] px-4 text-[15px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 isClosed
                   ? 'cursor-not-allowed border bg-[var(--bg-raised)] text-[var(--text-muted)]'
                   : 'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] active:scale-[0.99]'
               }`}
               style={isClosed ? { borderColor: 'var(--hairline)' } : undefined}
             >
-              {isClosed
-                ? 'Ask staff to start your table'
-                : isSubmitting
-                ? 'Sending order to kitchen...'
-                : `Place order · ${formatPaise(totalPaise)}`}
+              {isClosed ? (
+                'Ask staff to start your table'
+              ) : isSubmitting ? (
+                'Sending order to kitchen...'
+              ) : (
+                <>
+                  <span>Place order ·</span>
+                  <span className="font-display text-[16px] font-semibold tabular-nums">
+                    {formatPaise(totalPaise)}
+                  </span>
+                </>
+              )}
             </button>
           </div>
         )}

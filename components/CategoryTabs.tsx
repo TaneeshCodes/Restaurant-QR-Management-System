@@ -1,20 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Category } from '@/types';
 
 interface CategoryTabsProps {
   categories: Category[];
   activeCategoryId: string;
   onSelectCategory: (categoryId: string) => void;
-  hasNavStrip: boolean;
 }
 
 export function CategoryTabs({
   categories,
   activeCategoryId,
   onSelectCategory,
-  hasNavStrip,
 }: CategoryTabsProps) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -23,6 +21,11 @@ export function CategoryTabs({
     width: number;
     ready: boolean;
   }>({ left: 0, width: 0, ready: false });
+
+  const allTabs = useMemo(
+    () => [{ id: 'all', name: 'All' }, ...categories],
+    [categories]
+  );
 
   const updateIndicator = useCallback(() => {
     const activeEl = tabRefs.current[activeCategoryId];
@@ -35,18 +38,26 @@ export function CategoryTabs({
       ready: true,
     });
 
-    // Scroll only the horizontal tab strip so we never interfere with vertical page scroll
-    const targetScrollLeft =
-      activeEl.offsetLeft - listEl.clientWidth / 2 + activeEl.offsetWidth / 2;
-    listEl.scrollTo({
-      left: Math.max(0, targetScrollLeft),
-      behavior: 'smooth',
-    });
+    // Only scroll the horizontal tab strip if the active tab is clipped outside view
+    const leftEdge = activeEl.offsetLeft - 8;
+    const rightEdge = activeEl.offsetLeft + activeEl.offsetWidth + 8;
+    const viewLeft = listEl.scrollLeft;
+    const viewRight = viewLeft + listEl.clientWidth;
+
+    if (leftEdge < viewLeft || rightEdge > viewRight) {
+      const targetScrollLeft =
+        activeEl.offsetLeft - listEl.clientWidth / 2 + activeEl.offsetWidth / 2;
+      listEl.scrollTo({
+        left: Math.max(0, targetScrollLeft),
+        behavior: 'auto',
+      });
+    }
   }, [activeCategoryId]);
 
-  useLayoutEffect(() => {
-    updateIndicator();
-  }, [updateIndicator, categories]);
+  useEffect(() => {
+    const id = requestAnimationFrame(updateIndicator);
+    return () => cancelAnimationFrame(id);
+  }, [updateIndicator, allTabs]);
 
   useEffect(() => {
     window.addEventListener('resize', updateIndicator);
@@ -57,32 +68,31 @@ export function CategoryTabs({
 
   return (
     <div
-      className={`sticky z-20 mt-2 border-b bg-[var(--bg-page)] ${
-        hasNavStrip ? 'top-[146px]' : 'top-[102px]'
-      }`}
+      className="border-b bg-[var(--bg-card)] px-4 pb-2.5 pt-2 sm:px-6"
       style={{ borderColor: 'var(--hairline)' }}
     >
       <div
         ref={listRef}
         role="tablist"
         aria-label="Menu categories"
-        className="no-scrollbar relative flex items-center gap-1 overflow-x-auto px-4 py-2"
+        className="no-scrollbar relative mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto rounded-full border bg-[var(--bg-page)] p-1"
+        style={{ borderColor: 'var(--hairline)' }}
       >
         {/* Sliding active pill */}
         {indicator.ready && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-2 h-10 rounded-[10px] bg-[var(--text-primary)]"
+            className="pointer-events-none absolute left-0 top-1 h-9 rounded-full bg-[var(--text-primary)] will-change-[transform,width]"
             style={{
               width: `${indicator.width}px`,
               transform: `translate3d(${indicator.left}px, 0, 0)`,
               transition:
-                'transform 260ms var(--ease-craft), width 260ms var(--ease-craft)',
+                'transform 320ms var(--ease-craft), width 320ms var(--ease-craft)',
             }}
           />
         )}
 
-        {categories.map((cat) => {
+        {allTabs.map((cat) => {
           const isActive = cat.id === activeCategoryId;
           return (
             <button
@@ -94,10 +104,10 @@ export function CategoryTabs({
               type="button"
               aria-selected={isActive}
               onClick={() => onSelectCategory(cat.id)}
-              className={`relative z-10 inline-flex h-10 shrink-0 items-center rounded-[10px] px-3.5 text-[14px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`relative z-10 inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 isActive
                   ? 'font-semibold text-[var(--bg-card)]'
-                  : 'font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)]/60'
+                  : 'font-medium text-[var(--text-primary)] hover:opacity-80'
               }`}
             >
               {cat.name}
