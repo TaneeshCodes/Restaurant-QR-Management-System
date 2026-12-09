@@ -1,0 +1,39 @@
+import type {
+  MenuData,
+  Order,
+  PlaceOrderItemPayload,
+  Proof,
+  Restaurant,
+  TableSession,
+  TableStateResponse,
+} from '@/types';
+
+export interface VerifyOtpResponse {
+  verified: boolean;
+  maskedPhone: string;
+}
+
+export interface RequestBillResponse {
+  billRequested: boolean;
+  requestedAtIso: string;
+}
+
+export interface MenuApiClient {
+  getRestaurant(slug: string): Promise<Restaurant>;
+  getMenu(slug: string): Promise<MenuData>;
+  getTableState(slug: string, tableCode: string): Promise<TableStateResponse>;
+  createOrJoinSession(
+    slug: string,
+    tableCode: string,
+    proofs: Proof[]
+  ): Promise<TableSession>;
+  joinWithPin(sessionId: string, pin: string): Promise<TableSession>;
+  verifyOtp(phone: string, code: string): Promise<VerifyOtpResponse>;
+  placeOrder(sessionId: string, items: PlaceOrderItemPayload[]): Promise<Order>;
+  getOrders(sessionId: string): Promise<Order[]>;
+  subscribeToOrderUpdates(
+    sessionId: string,
+    callback: (orders: Order[]) => void
+  ): () => void;
+  requestBill(sessionId: string): Promise<RequestBillResponse>;
+}

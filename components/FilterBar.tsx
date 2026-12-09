@@ -1,0 +1,106 @@
+'use client';
+
+import { Award, Flame } from 'lucide-react';
+import { VegMark } from './VegMark';
+
+export type DietaryFilter = 'all' | 'veg' | 'non_veg';
+
+interface FilterBarProps {
+  dietaryFilter: DietaryFilter;
+  onDietaryChange: (value: DietaryFilter) => void;
+  bestsellerOnly: boolean;
+  onToggleBestseller: () => void;
+  chefsSpecialOnly: boolean;
+  onToggleChefsSpecial: () => void;
+}
+
+export function FilterBar({
+  dietaryFilter,
+  onDietaryChange,
+  bestsellerOnly,
+  onToggleBestseller,
+  chefsSpecialOnly,
+  onToggleChefsSpecial,
+}: FilterBarProps) {
+  return (
+    <section aria-label="Menu filters" className="px-4 pt-3">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() =>
+            onDietaryChange(dietaryFilter === 'veg' ? 'all' : 'veg')
+          }
+          aria-pressed={dietaryFilter === 'veg'}
+          className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-[10px] border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            dietaryFilter === 'veg'
+              ? 'border-[var(--veg)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+              : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'
+          }`}
+          style={
+            dietaryFilter === 'veg'
+              ? undefined
+              : { borderColor: 'var(--hairline)' }
+          }
+        >
+          <VegMark type="veg" />
+          <span>Veg</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            onDietaryChange(dietaryFilter === 'non_veg' ? 'all' : 'non_veg')
+          }
+          aria-pressed={dietaryFilter === 'non_veg'}
+          className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-[10px] border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            dietaryFilter === 'non_veg'
+              ? 'border-[var(--nonveg)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+              : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'
+          }`}
+          style={
+            dietaryFilter === 'non_veg'
+              ? undefined
+              : { borderColor: 'var(--hairline)' }
+          }
+        >
+          <VegMark type="non_veg" />
+          <span>Non-veg</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleBestseller}
+          aria-pressed={bestsellerOnly}
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            bestsellerOnly
+              ? 'border-[var(--accent)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+              : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'
+          }`}
+          style={
+            bestsellerOnly ? undefined : { borderColor: 'var(--hairline)' }
+          }
+        >
+          <Flame className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
+          <span>Bestseller</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleChefsSpecial}
+          aria-pressed={chefsSpecialOnly}
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            chefsSpecialOnly
+              ? 'border-[var(--accent)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+              : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'
+          }`}
+          style={
+            chefsSpecialOnly ? undefined : { borderColor: 'var(--hairline)' }
+          }
+        >
+          <Award className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
+          <span>Chef&apos;s special</span>
+        </button>
+      </div>
+    </section>
+  );
+}

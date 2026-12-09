@@ -1,0 +1,673 @@
+'use client';
+
+import { ChevronDown, ChevronUp, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { apiClient } from '@/lib/api';
+import { formatPaise } from '@/lib/format';
+import { useMenuStore } from '@/lib/store/useMenuStore';
+import type {
+  CartItem,
+  MenuItem,
+  PlaceOrderItemPayload,
+  Proof,
+} from '@/types';
+import { CartSheet } from './CartSheet';
+import { CategoryTabs } from './CategoryTabs';
+import { EmptyFilterState, ErrorState } from './EmptyErrorStates';
+import { type DietaryFilter, FilterBar } from './FilterBar';
+import { Header } from './Header';
+import { ItemCustomisationSheet } from './ItemCustomisationSheet';
+import { JoinTablePinScreen } from './JoinTablePinScreen';
+import { MenuItemCard } from './MenuItemCard';
+import { MenuSkeleton } from './MenuSkeleton';
+import { OrderTrackingView } from './OrderTrackingView';
+import { OtpModal } from './OtpModal';
+import { TableBillView } from './TableBillView';
+import { TableStatusBanner } from './TableStatusBanner';
+
+interface TableMenuShellProps {
+  restaurantSlug: string;
+  tableCode: string;
+  nfcToken?: string;
+}
+
+function subscribeToColorScheme(callback: () => void) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+export function TableMenuShell({
+  restaurantSlug,
+  tableCode,
+  nfcToken,
+}: TableMenuShellProps) {
+  const tableKey = `${restaurantSlug}::${tableCode.toUpperCase()}`;
+
+  const {
+    cartByTable,
+    restaurant,
+    menu,
+    tableState,
+    session,
+    orders,
+    activeScreen,
+    isLoading,
+    error,
+    addCartItem,
+    updateCartQuantity,
+    removeCartItem,
+    replaceCartItem,
+    clearCart,
+    setInitialData,
+    setSession,
+    setPhoneVerified,
+    setOrders,
+    addOrder,
+    setActiveScreen,
+    setBillRequested,
+    setLoading,
+    setError,
+  } = useMenuStore();
+
+  const cartItems = useMemo(
+    () => cartByTable[tableKey] ?? [],
+    [cartByTable, tableKey]
+  );
+
+  // Local UI state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>('all');
+  const [bestsellerOnly, setBestsellerOnly] = useState(false);
+  const [chefsSpecialOnly, setChefsSpecialOnly] = useState(false);
+  const [activeCategoryId, setActiveCategoryId] = useState('');
+  const [collapsedCategories, setCollapsedCategories] = useState<
+    Record<string, boolean>
+  >({});
+  const [menuJumpOpen, setMenuJumpOpen] = useState(false);
+  const [customisingItem, setCustomisingItem] = useState<MenuItem | null>(null);
+  const [editingCartItem, setEditingCartItem] = useState<CartItem | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const systemPrefersDark = useSyncExternalStore(
+    subscribeToColorScheme,
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
+    () => false
+  );
+  const [themeOverride, setThemeOverride] = useState<'light' | 'dark' | null>(null);
+  const isDark = themeOverride ? themeOverride === 'dark' : systemPrefersDark;
+
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const scrollLockUntilRef = useRef<number>(0);
+
+  const toggleTheme = () => {
+    const nextDark = !isDark;
+    const root = document.documentElement;
+    root.classList.add('no-theme-transition');
+    root.classList.remove('light', 'dark');
+    root.classList.add(nextDark ? 'dark' : 'light');
+    setThemeOverride(nextDark ? 'dark' : 'light');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove('no-theme-transition');
+      });
+    });
+  };
+
+  const fetchAndHydrate = useCallback(async () => {
+    const proofs: Proof[] = nfcToken ? ['nfc'] : [];
+    const [restData, menuData, stateData, sessionData] = await Promise.all([
+      apiClient.getRestaurant(restaurantSlug),
+      apiClient.getMenu(restaurantSlug),
+      apiClient.getTableState(restaurantSlug, tableCode),
+      apiClient.createOrJoinSession(restaurantSlug, tableCode, proofs),
+    ]);
+    const existingOrders = await apiClient.getOrders(sessionData.sessionId);
+
+    setInitialData({
+      restaurant: restData,
+      menu: menuData,
+      tableState: stateData,
+      session: sessionData,
+      orders: existingOrders,
+    });
+
+    if (menuData.categories[0]) {
+      setActiveCategoryId(menuData.categories[0].id);
+    }
+  }, [restaurantSlug, tableCode, nfcToken, setInitialData]);
+
+  const handleRetry = useCallback(() => {
+    setLoading(true);
+    fetchAndHydrate().catch((err) => {
+      setError(err instanceof Error ? err.message : 'Unable to load menu.');
+    });
+  }, [fetchAndHydrate, setLoading, setError]);
+
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      try {
+        await fetchAndHydrate();
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Unable to load menu.');
+        }
+      }
+    };
+    const timer = setTimeout(() => {
+      void run();
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [fetchAndHydrate, setError]);
+
+  // Subscribe to live order status updates
+  useEffect(() => {
+    if (!session?.sessionId) return;
+    const unsubscribe = apiClient.subscribeToOrderUpdates(
+      session.sessionId,
+      (updatedOrders) => {
+        setOrders(updatedOrders);
+      }
+    );
+    return unsubscribe;
+  }, [session?.sessionId, setOrders]);
+
+  // Filtered categories & items
+  const filteredGroups = useMemo(() => {
+    if (!menu) return [];
+    const q = searchQuery.trim().toLowerCase();
+
+    return [...menu.categories]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((category) => {
+        const items = menu.items.filter((item) => {
+          if (item.categoryId !== category.id) return false;
+          if (dietaryFilter !== 'all' && item.dietaryType !== dietaryFilter) {
+            return false;
+          }
+          if (bestsellerOnly && !item.isBestseller) return false;
+          if (chefsSpecialOnly && !item.isChefsSpecial) return false;
+          if (q) {
+            const hay = `${item.name} ${item.description}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        return { category, items };
+      })
+      .filter((g) => g.items.length > 0);
+  }, [menu, searchQuery, dietaryFilter, bestsellerOnly, chefsSpecialOnly]);
+
+  // Scroll-spy for sticky category tabs (skips during programmatic tab jumps)
+  useEffect(() => {
+    if (activeScreen !== 'menu' || filteredGroups.length === 0) return;
+
+    const handleScroll = () => {
+      if (Date.now() < scrollLockUntilRef.current) return;
+      const stickyOffset = (orders.length > 0 ? 146 : 102) + 64;
+      let currentId = filteredGroups[0].category.id;
+      for (const group of filteredGroups) {
+        const el = sectionRefs.current[group.category.id];
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= stickyOffset) {
+            currentId = group.category.id;
+          }
+        }
+      }
+      setActiveCategoryId(currentId);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [activeScreen, filteredGroups, orders.length]);
+
+  const handleSelectCategory = (categoryId: string) => {
+    setCollapsedCategories((prev) => ({ ...prev, [categoryId]: false }));
+    setActiveCategoryId(categoryId);
+    setMenuJumpOpen(false);
+    scrollLockUntilRef.current = Date.now() + 650;
+
+    requestAnimationFrame(() => {
+      const el = sectionRefs.current[categoryId];
+      if (el) {
+        const stickyOffset = (orders.length > 0 ? 146 : 102) + 57;
+        const y = el.getBoundingClientRect().top + window.scrollY - stickyOffset;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+    });
+  };
+
+  const toggleCategoryCollapse = (categoryId: string) => {
+    setCollapsedCategories((prev) => ({
+      ...prev,
+      [categoryId]: !prev[categoryId],
+    }));
+  };
+
+  const getItemQuantityInCart = (menuItemId: string) =>
+    cartItems
+      .filter((c) => c.menuItemId === menuItemId)
+      .reduce((sum, c) => sum + c.quantity, 0);
+
+  const handleQuickAdd = (item: MenuItem) => {
+    const hasCustomisation =
+      (item.variants && item.variants.length > 0) ||
+      (item.addOnGroups && item.addOnGroups.length > 0);
+    if (hasCustomisation) {
+      setEditingCartItem(null);
+      setCustomisingItem(item);
+      return;
+    }
+
+    addCartItem(tableKey, {
+      cartKey: `${item.id}::base::::`,
+      menuItemId: item.id,
+      name: item.name,
+      dietaryType: item.dietaryType,
+      imageUrl: item.imageUrl,
+      addOnIds: [],
+      addOnNames: [],
+      unitPricePaise: item.pricePaise,
+      quantity: 1,
+    });
+  };
+
+  const handleIncrement = (item: MenuItem) => {
+    const matching = cartItems.filter((c) => c.menuItemId === item.id);
+    if (matching.length === 1 && !item.variants?.length && !item.addOnGroups?.length) {
+      updateCartQuantity(tableKey, matching[0].cartKey, 1);
+    } else {
+      setEditingCartItem(null);
+      setCustomisingItem(item);
+    }
+  };
+
+  const handleDecrement = (item: MenuItem) => {
+    const matching = cartItems.filter((c) => c.menuItemId === item.id);
+    if (matching.length > 0) {
+      const last = matching[matching.length - 1];
+      updateCartQuantity(tableKey, last.cartKey, -1);
+    }
+  };
+
+  const submitOrderToServer = async () => {
+    if (!session) return;
+    setOrderError(null);
+    setIsPlacingOrder(true);
+    try {
+      // Send only item IDs, option IDs, and quantities — never client prices
+      const payload: PlaceOrderItemPayload[] = cartItems.map((c) => ({
+        menuItemId: c.menuItemId,
+        variantId: c.variantId,
+        addOnIds: c.addOnIds,
+        quantity: c.quantity,
+        specialInstructions: c.specialInstructions,
+      }));
+      const placed = await apiClient.placeOrder(session.sessionId, payload);
+      addOrder(placed);
+      clearCart(tableKey);
+      setCartOpen(false);
+      setActiveScreen('orders');
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Unable to place order.');
+    } finally {
+      setIsPlacingOrder(false);
+    }
+  };
+
+  const handlePlaceOrderClick = () => {
+    if (!session || session.state === 'CLOSED') return;
+    if (!session.phoneVerified) {
+      setOtpOpen(true);
+      return;
+    }
+    submitOrderToServer();
+  };
+
+  if (isLoading) {
+    return <MenuSkeleton />;
+  }
+
+  if (error || !restaurant || !menu || !tableState || !session) {
+    return (
+      <ErrorState
+        message={error ?? 'Unable to connect to the table session.'}
+        onRetry={handleRetry}
+      />
+    );
+  }
+
+  if (session.requiresPin && !session.isMember) {
+    return (
+      <JoinTablePinScreen
+        restaurant={restaurant}
+        tableCode={tableCode}
+        sessionId={session.sessionId}
+        onJoined={(updated) => setSession(updated)}
+      />
+    );
+  }
+
+  const cartCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
+  const cartSubtotalPaise = cartItems.reduce(
+    (sum, i) => sum + i.unitPricePaise * i.quantity,
+    0
+  );
+  const hasNavStrip = orders.length > 0 || activeScreen !== 'menu';
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-page)] pb-24">
+      <Header
+        restaurant={restaurant}
+        tableCode={tableCode}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        activeScreen={activeScreen}
+        onChangeScreen={setActiveScreen}
+        orderCount={orders.length}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+      />
+
+      {activeScreen === 'menu' && (
+        <main className="mx-auto max-w-[480px]">
+          <TableStatusBanner state={session.state} proofs={session.proofs} />
+
+          <FilterBar
+            dietaryFilter={dietaryFilter}
+            onDietaryChange={setDietaryFilter}
+            bestsellerOnly={bestsellerOnly}
+            onToggleBestseller={() => setBestsellerOnly((v) => !v)}
+            chefsSpecialOnly={chefsSpecialOnly}
+            onToggleChefsSpecial={() => setChefsSpecialOnly((v) => !v)}
+          />
+
+          <CategoryTabs
+            categories={filteredGroups.map((g) => g.category)}
+            activeCategoryId={activeCategoryId}
+            onSelectCategory={handleSelectCategory}
+            hasNavStrip={hasNavStrip}
+          />
+
+          {filteredGroups.length === 0 ? (
+            <EmptyFilterState
+              onResetFilters={() => {
+                setSearchQuery('');
+                setDietaryFilter('all');
+                setBestsellerOnly(false);
+                setChefsSpecialOnly(false);
+              }}
+            />
+          ) : (
+            <div className="divide-y px-4" style={{ borderColor: 'var(--hairline)' }}>
+              {filteredGroups.map(({ category, items }, groupIndex) => {
+                const isCollapsed = Boolean(collapsedCategories[category.id]);
+                return (
+                  <section
+                    key={category.id}
+                    ref={(node) => {
+                      sectionRefs.current[category.id] = node;
+                    }}
+                    aria-labelledby={`heading-${category.id}`}
+                    className="animate-fade-rise py-4"
+                    style={{
+                      animationDelay: `${Math.min(groupIndex, 4) * 45}ms`,
+                      borderColor: 'var(--hairline)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleCategoryCollapse(category.id)}
+                      aria-expanded={!isCollapsed}
+                      className="flex w-full items-center justify-between py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <h2
+                          id={`heading-${category.id}`}
+                          className="text-[18px] font-semibold leading-6 text-[var(--text-primary)]"
+                        >
+                          {category.name}
+                        </h2>
+                        <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+                          ({items.length})
+                        </span>
+                      </div>
+                      {isCollapsed ? (
+                        <ChevronDown
+                          className="h-5 w-5 text-[var(--text-secondary)]"
+                          strokeWidth={1.75}
+                        />
+                      ) : (
+                        <ChevronUp
+                          className="h-5 w-5 text-[var(--text-secondary)]"
+                          strokeWidth={1.75}
+                        />
+                      )}
+                    </button>
+
+                    {!isCollapsed && (
+                      <div className="mt-1">
+                        {items.map((item, idx) => (
+                          <MenuItemCard
+                            key={item.id}
+                            item={item}
+                            quantityInCart={getItemQuantityInCart(item.id)}
+                            onAdd={handleQuickAdd}
+                            onIncrement={handleIncrement}
+                            onDecrement={handleDecrement}
+                            isLast={idx === items.length - 1}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </main>
+      )}
+
+      {activeScreen === 'orders' && (
+        <OrderTrackingView
+          orders={orders}
+          onBackToMenu={() => setActiveScreen('menu')}
+          onViewBill={() => setActiveScreen('bill')}
+        />
+      )}
+
+      {activeScreen === 'bill' && (
+        <TableBillView
+          restaurant={restaurant}
+          tableCode={tableCode}
+          sessionId={session.sessionId}
+          orders={orders}
+          billRequested={session.billRequested}
+          onBillRequested={setBillRequested}
+          onBackToMenu={() => setActiveScreen('menu')}
+        />
+      )}
+
+      {/* Floating Menu quick-jump pill (bottom-right, shifts up when cart bar is visible) */}
+      {activeScreen === 'menu' && filteredGroups.length > 0 && (
+        <div
+          className={`pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-[480px] justify-end px-4 ${
+            cartCount > 0 ? 'bottom-20' : 'bottom-5'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setMenuJumpOpen(true)}
+            className="pointer-events-auto inline-flex h-11 items-center gap-2 rounded-[12px] border bg-[var(--text-primary)] px-4 text-[14px] font-medium text-[var(--bg-card)] transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            style={{
+              borderColor: 'var(--hairline)',
+              boxShadow: 'var(--shadow-float)',
+            }}
+          >
+            <UtensilsCrossed className="h-4 w-4" strokeWidth={1.75} />
+            <span>Menu</span>
+          </button>
+        </div>
+      )}
+
+      {/* Category Quick-Jump Popover */}
+      {menuJumpOpen && (
+        <div
+          className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-end bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Jump to category"
+          onClick={() => setMenuJumpOpen(false)}
+        >
+          <div
+            className="animate-sheet-rise w-full max-w-[300px] rounded-[16px] border bg-[var(--bg-card)] p-4"
+            style={{
+              borderColor: 'var(--hairline)',
+              boxShadow: 'var(--shadow-float)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between border-b pb-3"
+              style={{ borderColor: 'var(--hairline)' }}
+            >
+              <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Menu categories
+              </span>
+              <button
+                type="button"
+                onClick={() => setMenuJumpOpen(false)}
+                aria-label="Close category menu"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
+            <ul className="mt-2 space-y-1">
+              {filteredGroups.map(({ category, items }) => {
+                const isActive = category.id === activeCategoryId;
+                return (
+                  <li key={category.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCategory(category.id)}
+                      className={`flex h-11 w-full items-center justify-between rounded-[10px] px-3 text-[14px] transition-colors duration-150 ${
+                        isActive
+                          ? 'bg-[var(--bg-raised)] font-semibold text-[var(--accent)]'
+                          : 'font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)]'
+                      }`}
+                    >
+                      <span>{category.name}</span>
+                      <span className="font-mono text-[12px] text-[var(--text-muted)] tabular-nums">
+                        {items.length}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Sticky thumb-friendly bottom cart bar */}
+      {cartCount > 0 && activeScreen === 'menu' && (
+        <div className="animate-sheet-rise fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] px-4 pb-4 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              setOrderError(null);
+              setCartOpen(true);
+            }}
+            className="flex h-13 w-full items-center justify-between rounded-[12px] bg-[var(--accent)] px-4 text-[var(--accent-fg)] transition-transform duration-150 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <span className="text-[14px] font-medium">
+                {cartCount} {cartCount === 1 ? 'item' : 'items'}
+              </span>
+              <span aria-hidden="true" className="opacity-60">
+                ·
+              </span>
+              <span className="font-mono text-[14px] font-medium tabular-nums">
+                {formatPaise(cartSubtotalPaise)}
+              </span>
+            </div>
+            <span className="text-[14px] font-semibold">View cart</span>
+          </button>
+        </div>
+      )}
+
+      {/* Item Customisation Bottom Sheet */}
+      <ItemCustomisationSheet
+        item={customisingItem}
+        editingCartItem={editingCartItem}
+        onClose={() => {
+          setCustomisingItem(null);
+          setEditingCartItem(null);
+        }}
+        onConfirm={(nextCartItem, replaceKey) => {
+          if (replaceKey) {
+            replaceCartItem(tableKey, replaceKey, nextCartItem);
+          } else {
+            addCartItem(tableKey, nextCartItem);
+          }
+          setCustomisingItem(null);
+          setEditingCartItem(null);
+        }}
+      />
+
+      {/* Cart Bottom Sheet */}
+      <CartSheet
+        open={cartOpen}
+        items={cartItems}
+        menuItems={menu.items}
+        gstRatePercent={restaurant.gstRatePercent}
+        tableState={session.state}
+        isSubmitting={isPlacingOrder}
+        submitError={orderError}
+        onClose={() => setCartOpen(false)}
+        onUpdateQuantity={(cartKey, delta) =>
+          updateCartQuantity(tableKey, cartKey, delta)
+        }
+        onRemoveItem={(cartKey) => removeCartItem(tableKey, cartKey)}
+        onEditItem={(cartItem) => {
+          const found = menu.items.find((m) => m.id === cartItem.menuItemId);
+          if (found) {
+            setCartOpen(false);
+            setEditingCartItem(cartItem);
+            setCustomisingItem(found);
+          }
+        }}
+        onAddSuggestion={handleQuickAdd}
+        onPlaceOrder={handlePlaceOrderClick}
+      />
+
+      {/* Phone OTP Verification Modal */}
+      <OtpModal
+        open={otpOpen}
+        onClose={() => setOtpOpen(false)}
+        onVerified={(maskedPhone) => {
+          setPhoneVerified(maskedPhone);
+          setOtpOpen(false);
+          submitOrderToServer();
+        }}
+      />
+    </div>
+  );
+}

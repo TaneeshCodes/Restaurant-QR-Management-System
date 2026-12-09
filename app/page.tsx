@@ -1,69 +1,77 @@
-import Image from "next/image";
+import Link from 'next/link';
+import { QrCode } from 'lucide-react';
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto flex min-h-screen max-w-[440px] flex-col justify-center px-5 py-12">
+      <div
+        className="rounded-[16px] border bg-[var(--bg-card)] p-6"
+        style={{
+          borderColor: 'var(--hairline)',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] bg-[var(--bg-raised)] text-[var(--accent)]">
+            <QrCode className="h-5 w-5" strokeWidth={1.5} />
+          </span>
+          <div>
+            <h1 className="text-[18px] font-semibold text-[var(--text-primary)]">
+              Tamarind &amp; Copper
+            </h1>
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              QR table menu preview
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <p className="mt-4 text-[14px] leading-5 text-[var(--text-secondary)]">
+          Select a table scenario below to test the dine-in guest experience.
+        </p>
+
+        <div className="mt-5 space-y-2.5">
+          <Link
+            href="/r/tamarind-and-copper/t/T-04"
+            className="flex h-12 items-center justify-between rounded-[10px] bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)]"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <span>Open table (T-04)</span>
+            <span className="font-mono text-[12px] opacity-90">OPEN</span>
+          </Link>
+
+          <Link
+            href="/r/tamarind-and-copper/t/T-02"
+            className="flex h-12 items-center justify-between rounded-[10px] border bg-[var(--bg-raised)] px-4 text-[14px] font-medium text-[var(--text-primary)]"
+            style={{ borderColor: 'var(--hairline)' }}
           >
-            Documentation
-          </a>
+            <span>Closed table (T-02)</span>
+            <span className="font-mono text-[12px] text-[var(--text-muted)]">
+              CLOSED
+            </span>
+          </Link>
+
+          <Link
+            href="/r/tamarind-and-copper/t/T-05"
+            className="flex h-12 items-center justify-between rounded-[10px] border bg-[var(--bg-raised)] px-4 text-[14px] font-medium text-[var(--text-primary)]"
+            style={{ borderColor: 'var(--hairline)' }}
+          >
+            <span>Join with PIN (T-05, PIN 1234)</span>
+            <span className="font-mono text-[12px] text-[var(--text-muted)]">
+              PIN
+            </span>
+          </Link>
+
+          <Link
+            href="/r/tamarind-and-copper/t/T-09"
+            className="flex h-12 items-center justify-between rounded-[10px] border bg-[var(--bg-raised)] px-4 text-[14px] font-medium text-[var(--text-primary)]"
+            style={{ borderColor: 'var(--hairline)' }}
+          >
+            <span>Flagged order flow (T-09)</span>
+            <span className="font-mono text-[12px] text-[var(--text-muted)]">
+              FLAGGED
+            </span>
+          </Link>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
