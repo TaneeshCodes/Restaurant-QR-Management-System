@@ -140,7 +140,7 @@ const ACCOMPANIMENT_BREADS_GROUP: AddOnGroup = {
       name: 'Steamed Jeera Rice',
       pricePaise: 14500,
       dietaryType: 'veg',
-      imageUrl: '/images/dishes/butter-chicken.jpg',
+      imageUrl: '/images/dishes/biryani.jpg',
     },
   ],
 };
@@ -230,7 +230,7 @@ export const MOCK_CATEGORIES: Category[] = [
 ];
 
 export const MOCK_MENU_ITEMS: MenuItem[] = [
-  // Starters (4 items)
+  // Starters (10 items)
   {
     id: 'item-paneer-tikka',
     categoryId: 'cat-starters',
@@ -306,8 +306,95 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
       ACCOMPANIMENT_DRINKS_GROUP,
     ],
   },
+  {
+    id: 'item-malai-broccoli',
+    categoryId: 'cat-starters',
+    name: 'Tandoori Broccoli & Almond Malai',
+    description:
+      'Char-grilled florets glazed with cream cheese, toasted almond slivers and green cardamom.',
+    pricePaise: 32500,
+    imageUrl: '/images/dishes/paneer-tikka.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'mild',
+    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-amritsari-fish',
+    categoryId: 'cat-starters',
+    name: 'Amritsari Ajwaini Fish Fry',
+    description:
+      'River sole fillets coated in spiced gram flour batter with carom seeds, served with radish relish.',
+    pricePaise: 44500,
+    imageUrl: '/images/dishes/galouti-kebab.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'non_veg',
+    spiceLevel: 'medium',
+    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-dahi-kabab',
+    categoryId: 'cat-starters',
+    name: 'Crisp Dahi Ke Kabab',
+    description:
+      'Hung yoghurt patties stuffed with ginger, green chilli and roasted cashew, golden-fried to a delicate crust.',
+    pricePaise: 31500,
+    imageUrl: '/images/dishes/paneer-tikka.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'mild',
+    isChefsSpecial: true,
+    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-bhatti-murgh',
+    categoryId: 'cat-starters',
+    name: 'Bhatti Da Murgh Tikka',
+    description:
+      'Smoky bone-in chicken thighs marinated overnight in roasted cumin, black pepper and mustard oil.',
+    pricePaise: 41500,
+    imageUrl: '/images/dishes/galouti-kebab.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'non_veg',
+    spiceLevel: 'medium',
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
+  },
+  {
+    id: 'item-crispy-corn',
+    categoryId: 'cat-starters',
+    name: 'Curry Leaf & Pepper Crispy Corn',
+    description:
+      'Sweet corn kernels crackled with Tellicherry pepper, shallots and crispy curry leaves.',
+    pricePaise: 26500,
+    imageUrl: '/images/dishes/paneer-tikka.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'medium',
+    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-seekh-platter',
+    categoryId: 'cat-starters',
+    name: 'Old Delhi Mutton Seekh',
+    description:
+      'Hand-minced lamb skewers perfumed with saffron and garam masala, brushed with cultured butter.',
+    pricePaise: 48500,
+    imageUrl: '/images/dishes/galouti-kebab.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'non_veg',
+    spiceLevel: 'hot',
+    addOnGroups: [
+      ACCOMPANIMENT_CHUTNEY_GROUP,
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
+  },
 
-  // Main Course (6 items)
+  // Main Course (10 items)
   {
     id: 'item-butter-chicken',
     categoryId: 'cat-mains',
@@ -424,6 +511,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     blurDataUrl: WARM_BLUR_DATA_URL,
     dietaryType: 'non_veg',
     spiceLevel: 'medium',
+    isBestseller: true,
     addOnGroups: [
       {
         id: 'grp-biryani-side',
@@ -441,6 +529,70 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     ],
   },
   {
+    id: 'item-palak-paneer',
+    categoryId: 'cat-mains',
+    name: 'Lasooni Palak Paneer',
+    description:
+      'Velvety baby spinach puree tempered with crisp burnt garlic, cumin and fresh cottage cheese.',
+    pricePaise: 37500,
+    imageUrl: '/images/dishes/dal-makhani.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'mild',
+    addOnGroups: [
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
+  },
+  {
+    id: 'item-subz-biryani',
+    categoryId: 'cat-mains',
+    name: 'Subz Nizami Dum Biryani',
+    description:
+      'Long-grain basmati slow-cooked with jackfruit, baby potatoes, saffron and rose water.',
+    pricePaise: 36500,
+    imageUrl: '/images/dishes/biryani.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'medium',
+    addOnGroups: [
+      ACCOMPANIMENT_DRINKS_GROUP,
+      ACCOMPANIMENT_DESSERT_GROUP,
+    ],
+  },
+  {
+    id: 'item-kadai-murgh',
+    categoryId: 'cat-mains',
+    name: 'Peshawari Kadai Murgh',
+    description:
+      'Bone-in chicken tossed in an iron kadai with crushed coriander, bell peppers and ginger juliennes.',
+    pricePaise: 46500,
+    imageUrl: '/images/dishes/butter-chicken.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'non_veg',
+    spiceLevel: 'hot',
+    addOnGroups: [
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
+  },
+  {
+    id: 'item-kashmiri-dum-aloo',
+    categoryId: 'cat-mains',
+    name: 'Kashmiri Dum Aloo',
+    description:
+      'Baby potatoes braised in a fragrant fennel, dry ginger and Kashmiri red chilli yoghurt gravy.',
+    pricePaise: 34500,
+    imageUrl: '/images/dishes/dal-makhani.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'medium',
+    addOnGroups: [
+      ACCOMPANIMENT_BREADS_GROUP,
+      ACCOMPANIMENT_DRINKS_GROUP,
+    ],
+  },
+  {
     id: 'item-malabar-prawn',
     categoryId: 'cat-mains',
     name: 'Malabar Prawn Moilee',
@@ -454,7 +606,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     isSoldOut: true,
   },
 
-  // Breads (4 items)
+  // Breads (10 items)
   {
     id: 'item-garlic-naan',
     categoryId: 'cat-breads',
@@ -545,8 +697,82 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
       ACCOMPANIMENT_DESSERT_GROUP,
     ],
   },
+  {
+    id: 'item-butter-naan',
+    categoryId: 'cat-breads',
+    name: 'Classic Butter Naan',
+    description:
+      'Soft tandoori naan glazed generously with melted white butter and nigella seeds.',
+    pricePaise: 7500,
+    imageUrl: '/images/dishes/garlic-naan.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_CURRIES_GROUP, ACCOMPANIMENT_CHUTNEY_GROUP],
+  },
+  {
+    id: 'item-amritsari-kulcha',
+    categoryId: 'cat-breads',
+    name: 'Amritsari Aloo Kulcha',
+    description:
+      'Crisp flaky kulcha stuffed with spiced mashed potato, pomegranate seeds and green chilli.',
+    pricePaise: 12500,
+    imageUrl: '/images/dishes/garlic-naan.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    spiceLevel: 'medium',
+    addOnGroups: [ACCOMPANIMENT_CHUTNEY_GROUP, ACCOMPANIMENT_CURRIES_GROUP],
+  },
+  {
+    id: 'item-pudina-paratha',
+    categoryId: 'cat-breads',
+    name: 'Dried Mint Lachha Paratha',
+    description:
+      'Flaky whole wheat paratha layered with crushed dried pudina and toasted sesame.',
+    pricePaise: 9500,
+    imageUrl: '/images/dishes/garlic-naan.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_CURRIES_GROUP, ACCOMPANIMENT_CHUTNEY_GROUP],
+  },
+  {
+    id: 'item-missi-roti',
+    categoryId: 'cat-breads',
+    name: 'Rajasthani Missi Roti',
+    description:
+      'Earthy gram flour and whole wheat flatbread spiced with carom seeds, onion and turmeric.',
+    pricePaise: 7000,
+    imageUrl: '/images/dishes/garlic-naan.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_CURRIES_GROUP, ACCOMPANIMENT_CHUTNEY_GROUP],
+  },
+  {
+    id: 'item-peshawari-naan',
+    categoryId: 'cat-breads',
+    name: 'Peshawari Dry Fruit Naan',
+    description:
+      'Sweet and savoury naan filled with toasted pistachios, almonds, raisins and fennel.',
+    pricePaise: 15500,
+    imageUrl: '/images/dishes/garlic-naan.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_CURRIES_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-black-garlic-naan',
+    categoryId: 'cat-breads',
+    name: 'Truffle & Black Garlic Naan',
+    description:
+      'Fermented black garlic butter brushed over blistered sourdough naan with flaky sea salt.',
+    pricePaise: 16500,
+    imageUrl: '/images/dishes/garlic-naan.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    isChefsSpecial: true,
+    addOnGroups: [ACCOMPANIMENT_CURRIES_GROUP, ACCOMPANIMENT_DRINKS_GROUP],
+  },
 
-  // Desserts (5 items)
+  // Desserts (10 items)
   {
     id: 'item-gulab-jamun',
     categoryId: 'cat-desserts',
@@ -630,8 +856,69 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     dietaryType: 'veg',
     addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
   },
+  {
+    id: 'item-gajar-halwa',
+    categoryId: 'cat-desserts',
+    name: 'Slow-Cooked Gajar Ka Halwa',
+    description:
+      'Winter red carrots simmered in whole milk and A2 ghee, topped with roasted cashews and khoya.',
+    pricePaise: 20500,
+    imageUrl: '/images/dishes/gulab-jamun.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-moong-dal-halwa',
+    categoryId: 'cat-desserts',
+    name: 'Ghee-Roasted Moong Dal Halwa',
+    description:
+      'Rich Rajasthani lentil pudding slow-roasted in clarified butter with saffron and toasted almonds.',
+    pricePaise: 22500,
+    imageUrl: '/images/dishes/gulab-jamun.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-baked-phirni',
+    categoryId: 'cat-desserts',
+    name: 'Caramelised Saffron Phirni',
+    description:
+      'Ground basmati rice pudding set in an earthen shikora with a brûléed jaggery crust.',
+    pricePaise: 19500,
+    imageUrl: '/images/dishes/rasmalai.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-paan-kulfi',
+    categoryId: 'cat-desserts',
+    name: 'Banarasi Paan & Gulkand Kulfi',
+    description:
+      'Creamy kulfi infused with Calcutta betel leaf, rose petal preserve and fennel.',
+    pricePaise: 18500,
+    imageUrl: '/images/dishes/kulfi.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+  },
+  {
+    id: 'item-rabri-jalebi',
+    categoryId: 'cat-desserts',
+    name: 'Crisp Kesar Jalebi & Rabri',
+    description:
+      'Hot fermented batter spirals dipped in saffron syrup, served alongside chilled thickened rabri.',
+    pricePaise: 21500,
+    imageUrl: '/images/dishes/gulab-jamun.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    isBestseller: true,
+    addOnGroups: [ACCOMPANIMENT_DRINKS_GROUP],
+  },
 
-  // Beverages (6 items)
+  // Beverages (10 items)
   {
     id: 'item-masala-chai',
     categoryId: 'cat-beverages',
@@ -716,6 +1003,55 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     description:
       'Chikmagalur peaberry decoction frothed with farm milk in a brass davara tumbler.',
     pricePaise: 11500,
+    imageUrl: '/images/dishes/masala-chai.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DESSERT_GROUP],
+  },
+  {
+    id: 'item-jeera-chaas',
+    categoryId: 'cat-beverages',
+    name: 'Smoked Jeera & Curry Leaf Chaas',
+    description:
+      'Chilled spiced buttermilk churned with roasted cumin, coriander and green chilli.',
+    pricePaise: 9500,
+    imageUrl: '/images/dishes/mint-shikanji.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DESSERT_GROUP],
+  },
+  {
+    id: 'item-aam-panna',
+    categoryId: 'cat-beverages',
+    name: 'Charred Raw Mango Aam Panna',
+    description:
+      'Tandoor-roasted raw mango pulp blended with mint, black salt and jaggery over ice.',
+    pricePaise: 13500,
+    imageUrl: '/images/dishes/mint-shikanji.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    isChefsSpecial: true,
+    addOnGroups: [ACCOMPANIMENT_DESSERT_GROUP],
+  },
+  {
+    id: 'item-jamun-fizz',
+    categoryId: 'cat-beverages',
+    name: 'Jamun Kala Khatta Fizz',
+    description:
+      'Wild black plum reduction, rock salt and sparkling soda with crushed ice and lime.',
+    pricePaise: 15500,
+    imageUrl: '/images/dishes/kokum-fizz.jpg',
+    blurDataUrl: WARM_BLUR_DATA_URL,
+    dietaryType: 'veg',
+    addOnGroups: [ACCOMPANIMENT_DESSERT_GROUP],
+  },
+  {
+    id: 'item-kashmiri-kahwa',
+    categoryId: 'cat-beverages',
+    name: 'Saffron & Almond Kashmiri Kahwa',
+    description:
+      'Fragrant green tea steeped with cinnamon bark, cardamom, saffron strands and slivered almonds.',
+    pricePaise: 13500,
     imageUrl: '/images/dishes/masala-chai.jpg',
     blurDataUrl: WARM_BLUR_DATA_URL,
     dietaryType: 'veg',
