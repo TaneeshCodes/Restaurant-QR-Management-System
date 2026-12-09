@@ -248,10 +248,10 @@ function ItemCustomisationContent({
         </div>
 
         {/* Scrollable Grouped Option Cards */}
-        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+        <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-4">
           {item.variants && item.variants.length > 0 && (
             <fieldset
-              className="rounded-[14px] border bg-[var(--bg-page)] p-3.5"
+              className="w-full min-w-0 rounded-[14px] border bg-[var(--bg-page)] p-3.5"
               style={{ borderColor: 'var(--hairline)' }}
             >
               <legend className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -303,7 +303,7 @@ function ItemCustomisationContent({
             return (
               <fieldset
                 key={group.id}
-                className="rounded-[14px] border bg-[var(--bg-page)] p-3.5"
+                className="w-full min-w-0 rounded-[14px] border bg-[var(--bg-page)] p-3.5"
                 style={{ borderColor: 'var(--hairline)' }}
               >
                 <div>
@@ -395,7 +395,7 @@ function ItemCustomisationContent({
           })}
 
           <div
-            className="rounded-[14px] border bg-[var(--bg-page)] p-3.5"
+            className="w-full min-w-0 rounded-[14px] border bg-[var(--bg-page)] p-3.5"
             style={{ borderColor: 'var(--hairline)' }}
           >
             <label
