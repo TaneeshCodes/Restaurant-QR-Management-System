@@ -103,6 +103,8 @@ export function TableMenuShell({
   const [confirmedOrder, setConfirmedOrder] = useState<import('@/types').Order | null>(
     null
   );
+  const [waiterCalled, setWaiterCalled] = useState(false);
+  const [isCallingWaiter, setIsCallingWaiter] = useState(false);
   const systemPrefersDark = useSyncExternalStore(
     subscribeToColorScheme,
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -399,6 +401,17 @@ export function TableMenuShell({
     submitOrderToServer();
   };
 
+  const handleCallWaiter = async () => {
+    if (!session || isCallingWaiter) return;
+    setIsCallingWaiter(true);
+    try {
+      await apiClient.callWaiter(session.sessionId);
+      setWaiterCalled(true);
+    } finally {
+      setIsCallingWaiter(false);
+    }
+  };
+
   if (isLoading) {
     return <MenuSkeleton />;
   }
@@ -463,7 +476,15 @@ export function TableMenuShell({
 
       {activeScreen === 'menu' && (
         <main className="mx-auto max-w-5xl">
-          <TableStatusBanner state={session.state} proofs={session.proofs} />
+          <TableStatusBanner
+            state={session.state}
+            proofs={session.proofs}
+            orderCount={orders.length}
+            waiterCalled={waiterCalled}
+            isCallingWaiter={isCallingWaiter}
+            onTrackOrder={() => setActiveScreen('orders')}
+            onCallWaiter={handleCallWaiter}
+          />
 
           <FilterBar
             dietaryFilter={dietaryFilter}

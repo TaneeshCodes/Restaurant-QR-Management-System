@@ -9,10 +9,10 @@ import {
   ExternalLink,
   Loader2,
   QrCode,
-  Smartphone,
   Star,
   X,
 } from 'lucide-react';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import {
   ReceiptCheckout,
@@ -427,8 +427,14 @@ export function TableBillView({
                     style={{ borderColor: 'var(--hairline)' }}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent)] text-[var(--accent-fg)]">
-                        <Smartphone className="h-5 w-5" strokeWidth={1.75} />
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border bg-white p-1" style={{ borderColor: 'var(--hairline)' }}>
+                        <Image
+                          src="/images/icons/upi-logo.png"
+                          alt="UPI"
+                          width={32}
+                          height={32}
+                          className="h-full w-full object-contain"
+                        />
                       </span>
                       <div>
                         <p className="text-[15px] font-semibold text-[var(--text-primary)]">

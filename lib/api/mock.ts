@@ -299,4 +299,12 @@ export const mockApiClient: MenuApiClient = {
       requestedAtIso: new Date().toISOString(),
     };
   },
+
+  async callWaiter(_sessionId: string): Promise<{ calledAtIso: string }> {
+    await delay(220);
+    void _sessionId;
+    return {
+      calledAtIso: new Date().toISOString(),
+    };
+  },
 };

@@ -36,4 +36,5 @@ export interface MenuApiClient {
     callback: (orders: Order[]) => void
   ): () => void;
   requestBill(sessionId: string): Promise<RequestBillResponse>;
+  callWaiter(sessionId: string): Promise<{ calledAtIso: string }>;
 }
