@@ -40,6 +40,7 @@ export interface Restaurant {
   gstRatePercent: number;
   serviceChargePercent: number;
   currency: 'INR';
+  googleReviewUrl?: string;
   theme?: RestaurantTheme;
 }
 

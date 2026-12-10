@@ -6,9 +6,11 @@ import {
   ChevronRight,
   CheckCircle2,
   CreditCard,
+  ExternalLink,
   Loader2,
   QrCode,
   Smartphone,
+  Star,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -18,6 +20,7 @@ import {
   type ReceiptItem,
 } from '@/components/ui/receipt-checkout';
 import { apiClient } from '@/lib/api';
+import { estimateGstPaise } from '@/lib/format';
 import type { Order, Restaurant } from '@/types';
 
 interface TableBillViewProps {
@@ -79,6 +82,17 @@ export function TableBillView({
       };
     })
   );
+
+  const subtotalPaise = receiptItems.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+  const gstPaise = estimateGstPaise(subtotalPaise, restaurant.gstRatePercent);
+  const reviewUrl =
+    restaurant.googleReviewUrl ??
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      `${restaurant.name} ${restaurant.address}`
+    )}`;
 
   // Launch OS UPI intent (which shows only installed UPI apps on Android) & detect return
   useEffect(() => {
@@ -191,9 +205,37 @@ export function TableBillView({
             currency="INR"
             locale="en-IN"
             shipping={0}
-            tax={0}
+            tax={gstPaise}
+            taxLabel={`GST (${restaurant.gstRatePercent}%)`}
             hideShipping
             onPay={handlePayAction}
+            renderPostPay={() => (
+              <a
+                href={reviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  width: '100%',
+                  minHeight: '44px',
+                  padding: '10px 14px',
+                  borderRadius: '5px',
+                  background: '#111827',
+                  color: '#fffaf6',
+                  fontFamily: 'inherit',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                <Star className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                <span>Leave a Google review</span>
+                <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={2} />
+              </a>
+            )}
             renderActions={(helpers) => (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <button

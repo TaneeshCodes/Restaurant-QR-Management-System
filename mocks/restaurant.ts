@@ -11,6 +11,8 @@ export const MOCK_RESTAURANTS: Record<string, Restaurant> = {
     gstRatePercent: 5,
     serviceChargePercent: 0,
     currency: 'INR',
+    googleReviewUrl:
+      'https://www.google.com/search?q=good+old+days+malad+west&sxsrf=AKL5yDjECyfNWs2ioUkyejM2QTs96c72mw%3A1796881195796#lrd=0x3be7b7002086109f:0x95f739173b47a66f,3,,,,',
   },
 };
 

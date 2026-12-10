@@ -45,7 +45,9 @@ export type ReceiptCheckoutProps = {
   payLabel?: string;
   hideShipping?: boolean;
   stampLabel?: string;
+  taxLabel?: string;
   renderActions?: (helpers: ReceiptActionHelpers) => ReactNode;
+  renderPostPay?: () => ReactNode;
   className?: string;
   style?: CSSProperties;
 };
@@ -90,7 +92,9 @@ export function ReceiptCheckout({
   payLabel = 'Click to pay',
   hideShipping = false,
   stampLabel = 'PAID',
+  taxLabel = 'Tax',
   renderActions,
+  renderPostPay,
   className = '',
   style,
 }: ReceiptCheckoutProps) {
@@ -112,7 +116,9 @@ export function ReceiptCheckout({
         payLabel,
         hideShipping,
         stampLabel,
+        taxLabel,
         renderActions,
+        renderPostPay,
         className,
         style,
       }}
@@ -133,12 +139,15 @@ function ReceiptBody({
   payLabel,
   hideShipping,
   stampLabel,
+  taxLabel,
   renderActions,
+  renderPostPay,
   className,
   style,
-}: Required<Omit<ReceiptCheckoutProps, 'style' | 'renderActions'>> & {
+}: Required<Omit<ReceiptCheckoutProps, 'style' | 'renderActions' | 'renderPostPay'>> & {
   style?: CSSProperties;
   renderActions?: ReceiptCheckoutProps['renderActions'];
+  renderPostPay?: ReceiptCheckoutProps['renderPostPay'];
 }) {
   const [status, setStatus] = useState<'idle' | 'paying' | 'paid' | 'error'>(
     'idle'
@@ -241,7 +250,7 @@ function ReceiptBody({
             )}
             {tax > 0 && (
               <div>
-                <dt>Tax</dt>
+                <dt>{taxLabel}</dt>
                 <dd>{money(tax)}</dd>
               </div>
             )}
@@ -276,6 +285,9 @@ function ReceiptBody({
               <>
                 <strong className="rt-stamp">{activeStamp}</strong>
                 <span>{activeSuccess}</span>
+                {renderPostPay && (
+                  <div style={{ marginTop: '12px' }}>{renderPostPay()}</div>
+                )}
               </>
             )}
             {status === 'error' &&
