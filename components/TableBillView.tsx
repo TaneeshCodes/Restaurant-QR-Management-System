@@ -3,9 +3,9 @@
 import {
   ArrowLeft,
   Banknote,
+  ChevronRight,
   CheckCircle2,
   CreditCard,
-  ExternalLink,
   Loader2,
   QrCode,
   Smartphone,
@@ -30,52 +30,7 @@ interface TableBillViewProps {
   onBackToMenu: () => void;
 }
 
-interface UpiAppOption {
-  id: 'gpay' | 'phonepe' | 'paytm' | 'other';
-  name: string;
-  subtitle: string;
-  scheme: string;
-  badgeColor: string;
-  badgeText: string;
-}
-
-const UPI_APPS: UpiAppOption[] = [
-  {
-    id: 'gpay',
-    name: 'Google Pay',
-    subtitle: 'Opens GPay directly',
-    scheme: 'tez://upi/pay',
-    badgeColor: '#1a73e8',
-    badgeText: 'G',
-  },
-  {
-    id: 'phonepe',
-    name: 'PhonePe',
-    subtitle: 'Opens PhonePe directly',
-    scheme: 'phonepe://pay',
-    badgeColor: '#5f259f',
-    badgeText: 'Pe',
-  },
-  {
-    id: 'paytm',
-    name: 'Paytm',
-    subtitle: 'Opens Paytm UPI',
-    scheme: 'paytmmp://pay',
-    badgeColor: '#00baf2',
-    badgeText: 'Pm',
-  },
-  {
-    id: 'other',
-    name: 'Other UPI apps',
-    subtitle: 'BHIM, Amazon Pay, bank apps',
-    scheme: 'upi://pay',
-    badgeColor: '#16a34a',
-    badgeText: 'UPI',
-  },
-];
-
-function buildUpiUri(
-  scheme: string,
+function buildUniversalUpiUri(
   restaurantName: string,
   tableCode: string,
   totalPaise: number
@@ -90,7 +45,7 @@ function buildUpiUri(
     tn: `Table ${tableCode.toUpperCase()} Bill`,
     tr: txnRef,
   });
-  return `${scheme}?${params.toString()}`;
+  return `upi://pay?${params.toString()}`;
 }
 
 export function TableBillView({
@@ -103,7 +58,7 @@ export function TableBillView({
   onBackToMenu,
 }: TableBillViewProps) {
   const [qrHelpers, setQrHelpers] = useState<ReceiptActionHelpers | null>(null);
-  const [pendingApp, setPendingApp] = useState<UpiAppOption | null>(null);
+  const [waitingForUpiApp, setWaitingForUpiApp] = useState(false);
   const [showQrCode, setShowQrCode] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
@@ -125,12 +80,11 @@ export function TableBillView({
     })
   );
 
-  // Launch selected UPI app deep-link and detect return to browser tab
+  // Launch OS UPI intent (which shows only installed UPI apps on Android) & detect return
   useEffect(() => {
-    if (!qrHelpers || !pendingApp) return;
+    if (!qrHelpers || !waitingForUpiApp) return;
 
-    const uri = buildUpiUri(
-      pendingApp.scheme,
+    const uri = buildUniversalUpiUri(
       restaurant.name,
       tableCode,
       qrHelpers.total
@@ -148,13 +102,12 @@ export function TableBillView({
     const handleReturn = () => {
       if (document.visibilityState === 'visible' && Date.now() - startedAt > 1200) {
         const activeHelpers = qrHelpers;
-        const appName = pendingApp.name;
         setQrHelpers(null);
-        setPendingApp(null);
+        setWaitingForUpiApp(false);
         void activeHelpers.triggerPay({
           method: 'qr',
           stampLabel: 'PAID',
-          successMessage: `Payment confirmed via ${appName}. Thank you!`,
+          successMessage: 'Payment confirmed via UPI. Thank you!',
         });
       }
     };
@@ -165,12 +118,7 @@ export function TableBillView({
       document.removeEventListener('visibilitychange', handleReturn);
       window.removeEventListener('focus', handleReturn);
     };
-  }, [qrHelpers, pendingApp, restaurant.name, tableCode]);
-
-  const handleLaunchUpiApp = (app: UpiAppOption) => {
-    if (!qrHelpers) return;
-    setPendingApp(app);
-  };
+  }, [qrHelpers, waitingForUpiApp, restaurant.name, tableCode]);
 
   const handlePayAction = async (order: { method?: string }) => {
     await apiClient.requestBill(sessionId);
@@ -188,7 +136,7 @@ export function TableBillView({
 
   const closeUpiSheet = () => {
     setQrHelpers(null);
-    setPendingApp(null);
+    setWaitingForUpiApp(false);
     setShowQrCode(false);
   };
 
@@ -254,7 +202,7 @@ export function TableBillView({
                   disabled={helpers.isPaying}
                   aria-busy={helpers.isPaying}
                   onClick={() => {
-                    setPendingApp(null);
+                    setWaitingForUpiApp(false);
                     setShowQrCode(false);
                     setQrHelpers(helpers);
                   }}
@@ -344,7 +292,7 @@ export function TableBillView({
         </div>
       )}
 
-      {/* UPI App Chooser & QR Modal */}
+      {/* UPI Intent Chooser & QR Modal */}
       {qrHelpers && (
         <div
           role="dialog"
@@ -367,7 +315,7 @@ export function TableBillView({
                   id="qr-pay-title"
                   className="font-display text-[20px] font-semibold leading-[1.2] text-[var(--text-primary)]"
                 >
-                  {pendingApp ? `Opening ${pendingApp.name}` : 'Pay with UPI app'}
+                  {waitingForUpiApp ? 'Waiting for UPI app' : 'UPI apps'}
                 </h2>
                 <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
                   {restaurant.name} · {tableCode.toUpperCase()} ·{' '}
@@ -386,7 +334,7 @@ export function TableBillView({
               </button>
             </div>
 
-            {pendingApp ? (
+            {waitingForUpiApp ? (
               <div
                 className="mt-5 rounded-[14px] border bg-[var(--bg-page)] p-5 text-center"
                 style={{ borderColor: 'var(--hairline)' }}
@@ -396,7 +344,7 @@ export function TableBillView({
                   strokeWidth={1.75}
                 />
                 <p className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
-                  Complete {qrHelpers.totalFormatted} in {pendingApp.name}
+                  Complete {qrHelpers.totalFormatted} in your UPI app
                 </p>
                 <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
                   Once paid, you will be redirected back to your table receipt automatically.
@@ -407,12 +355,11 @@ export function TableBillView({
                     type="button"
                     onClick={async () => {
                       const active = qrHelpers;
-                      const appName = pendingApp.name;
                       closeUpiSheet();
                       await active.triggerPay({
                         method: 'qr',
                         stampLabel: 'PAID',
-                        successMessage: `Payment confirmed via ${appName}. Thank you!`,
+                        successMessage: 'Payment confirmed via UPI. Thank you!',
                       });
                     }}
                     className="flex h-11 w-full items-center justify-center rounded-[10px] bg-[var(--accent)] text-[14px] font-semibold text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)]"
@@ -421,52 +368,44 @@ export function TableBillView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPendingApp(null);
-                    }}
+                    onClick={() => setWaitingForUpiApp(false)}
                     className="flex h-10 w-full items-center justify-center rounded-[10px] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
-                    Choose another UPI app
+                    Back to UPI options
                   </button>
                 </div>
               </div>
             ) : (
               <>
-                <div className="mt-4 space-y-2">
-                  <p className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-muted)]">
-                    <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>Select a UPI app on your phone</span>
-                  </p>
-                  {UPI_APPS.map((app) => (
-                    <button
-                      key={app.id}
-                      type="button"
-                      onClick={() => handleLaunchUpiApp(app)}
-                      className="flex h-13 w-full items-center justify-between gap-3 rounded-[12px] border bg-[var(--bg-page)] px-3.5 text-left transition-colors duration-150 hover:bg-[var(--bg-raised)] active:scale-[0.99]"
-                      style={{ borderColor: 'var(--hairline)' }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] text-[12px] font-semibold text-white"
-                          style={{ backgroundColor: app.badgeColor }}
-                        >
-                          {app.badgeText}
-                        </span>
-                        <div>
-                          <p className="text-[14px] font-semibold text-[var(--text-primary)]">
-                            {app.name}
-                          </p>
-                          <p className="text-[12px] text-[var(--text-muted)]">
-                            {app.subtitle}
-                          </p>
-                        </div>
+                <div className="mt-4 space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setWaitingForUpiApp(true)}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-[14px] border bg-[var(--bg-page)] px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--bg-raised)] active:scale-[0.99]"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent)] text-[var(--accent-fg)]">
+                        <Smartphone className="h-5 w-5" strokeWidth={1.75} />
+                      </span>
+                      <div>
+                        <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                          Open installed UPI app
+                        </p>
+                        <p className="text-[12px] text-[var(--text-secondary)]">
+                          Shows only the UPI apps available on your phone
+                        </p>
                       </div>
-                      <ExternalLink
-                        className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
-                        strokeWidth={1.5}
-                      />
-                    </button>
-                  ))}
+                    </div>
+                    <ChevronRight
+                      className="h-5 w-5 shrink-0 text-[var(--accent)]"
+                      strokeWidth={1.75}
+                    />
+                  </button>
+
+                  <p className="px-1 text-[12px] leading-4 text-[var(--text-muted)]">
+                    Your phone&apos;s OS picker will display only the UPI apps installed on this device.
+                  </p>
                 </div>
 
                 <div className="mt-4 border-t pt-3" style={{ borderColor: 'var(--hairline)' }}>
