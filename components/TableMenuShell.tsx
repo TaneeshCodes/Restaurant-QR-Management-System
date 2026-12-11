@@ -19,7 +19,6 @@ import type {
   Proof,
 } from '@/types';
 import { CartSheet } from './CartSheet';
-import { CategoryTabs } from './CategoryTabs';
 import { EmptyFilterState, ErrorState } from './EmptyErrorStates';
 import { type DietaryFilter, FilterBar } from './FilterBar';
 import { Header } from './Header';
@@ -69,6 +68,8 @@ export function TableMenuShell({
     clearCart,
     setInitialData,
     setSession,
+    setMenu,
+    setTableLifecycle,
     setPhoneVerified,
     setOrders,
     addOrder,
@@ -89,7 +90,6 @@ export function TableMenuShell({
   const [bestsellerOnly, setBestsellerOnly] = useState(false);
   const [chefsSpecialOnly, setChefsSpecialOnly] = useState(false);
   const [activeCategoryId, setActiveCategoryId] = useState('all');
-  const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [collapsedCategories, setCollapsedCategories] = useState<
     Record<string, boolean>
   >({});
@@ -105,6 +105,8 @@ export function TableMenuShell({
   );
   const [waiterCalled, setWaiterCalled] = useState(false);
   const [isCallingWaiter, setIsCallingWaiter] = useState(false);
+  const [waterRequested, setWaterRequested] = useState(false);
+  const [isRequestingWater, setIsRequestingWater] = useState(false);
   const systemPrefersDark = useSyncExternalStore(
     subscribeToColorScheme,
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -152,7 +154,6 @@ export function TableMenuShell({
 
     if (menuData.categories[0]) {
       setActiveCategoryId('all');
-      setSelectedCategoryId('all');
     }
   }, [restaurantSlug, tableCode, nfcToken, setInitialData]);
 
@@ -183,17 +184,39 @@ export function TableMenuShell({
     };
   }, [fetchAndHydrate, setError]);
 
-  // Subscribe to live order status updates
+  // Subscribe to live order, menu availability, and table state updates
   useEffect(() => {
     if (!session?.sessionId) return;
-    const unsubscribe = apiClient.subscribeToOrderUpdates(
-      session.sessionId,
-      (updatedOrders) => {
-        setOrders(updatedOrders);
-      }
+    const es = new EventSource(
+      `/api/orders/stream?sessionId=${encodeURIComponent(
+        session.sessionId
+      )}&restaurantSlug=${encodeURIComponent(
+        restaurantSlug
+      )}&tableCode=${encodeURIComponent(tableCode)}`
     );
-    return unsubscribe;
-  }, [session?.sessionId, setOrders]);
+    es.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data) as {
+          type?: string;
+          orders?: import('@/types').Order[];
+          menu?: import('@/types').MenuData;
+          tableState?: import('@/types').TableStateResponse;
+        };
+        if (payload.type === 'orders' && Array.isArray(payload.orders)) {
+          setOrders(payload.orders);
+        } else if (payload.type === 'menu' && payload.menu) {
+          setMenu(payload.menu);
+        } else if (payload.type === 'table' && payload.tableState) {
+          setTableLifecycle(payload.tableState.state);
+        }
+      } catch {
+        // Ignore malformed SSE frame
+      }
+    };
+    return () => {
+      es.close();
+    };
+  }, [session?.sessionId, restaurantSlug, tableCode, setOrders, setMenu, setTableLifecycle]);
 
   // Filtered categories & items
   const filteredGroups = useMemo(() => {
@@ -221,18 +244,9 @@ export function TableMenuShell({
       .filter((g) => g.items.length > 0);
   }, [menu, searchQuery, dietaryFilter, bestsellerOnly, chefsSpecialOnly]);
 
-  const visibleGroups = useMemo(() => {
-    if (selectedCategoryId === 'all') return filteredGroups;
-    return filteredGroups.filter((g) => g.category.id === selectedCategoryId);
-  }, [filteredGroups, selectedCategoryId]);
-
-  // Scroll-spy for sticky category tabs when viewing 'All'
+  // Scroll-spy for active category in the floating Menu jump sheet
   useEffect(() => {
-    if (
-      activeScreen !== 'menu' ||
-      selectedCategoryId !== 'all' ||
-      filteredGroups.length === 0
-    ) {
+    if (activeScreen !== 'menu' || filteredGroups.length === 0) {
       return;
     }
 
@@ -240,11 +254,7 @@ export function TableMenuShell({
     const updateActiveFromScroll = () => {
       ticking = false;
       if (isProgrammaticScrollRef.current) return;
-      if (window.scrollY < 48) {
-        setActiveCategoryId('all');
-        return;
-      }
-      const stickyHeight = stickyHeaderRef.current?.offsetHeight ?? 170;
+      const stickyHeight = stickyHeaderRef.current?.offsetHeight ?? 116;
       const stickyOffset = stickyHeight + 20;
       let currentId = filteredGroups[0].category.id;
       for (const group of filteredGroups) {
@@ -282,7 +292,7 @@ export function TableMenuShell({
       window.removeEventListener('wheel', cancelProgrammaticOnUserInput);
       window.removeEventListener('touchstart', cancelProgrammaticOnUserInput);
     };
-  }, [activeScreen, selectedCategoryId, filteredGroups]);
+  }, [activeScreen, filteredGroups]);
 
   const animateScrollToY = (targetY: number) => {
     if (scrollAnimFrameRef.current !== null) {
@@ -298,9 +308,10 @@ export function TableMenuShell({
 
     isProgrammaticScrollRef.current = true;
     const duration = Math.min(520, Math.max(280, Math.abs(distance) * 0.35));
-    const startTime = performance.now();
+    let startTime: number | null = null;
 
     const step = (now: number) => {
+      if (startTime === null) startTime = now;
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
       // Smooth quartic ease-out rounded to whole pixels to prevent subpixel text/border shake
@@ -319,11 +330,18 @@ export function TableMenuShell({
   };
 
   const handleSelectCategory = (categoryId: string) => {
-    setSelectedCategoryId(categoryId);
     setActiveCategoryId(categoryId);
     setMenuJumpOpen(false);
     setCollapsedCategories((prev) => ({ ...prev, [categoryId]: false }));
-    animateScrollToY(0);
+
+    requestAnimationFrame(() => {
+      const el = sectionRefs.current[categoryId];
+      if (el) {
+        const stickyHeight = stickyHeaderRef.current?.offsetHeight ?? 116;
+        const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - stickyHeight);
+        animateScrollToY(y);
+      }
+    });
   };
 
   const toggleCategoryCollapse = (categoryId: string) => {
@@ -412,6 +430,17 @@ export function TableMenuShell({
     }
   };
 
+  const handleRequestWater = async () => {
+    if (!session || isRequestingWater) return;
+    setIsRequestingWater(true);
+    try {
+      await apiClient.requestWater(session.sessionId);
+      setWaterRequested(true);
+    } finally {
+      setIsRequestingWater(false);
+    }
+  };
+
   if (isLoading) {
     return <MenuSkeleton />;
   }
@@ -464,14 +493,6 @@ export function TableMenuShell({
           isDark={isDark}
           onToggleTheme={toggleTheme}
         />
-
-        {activeScreen === 'menu' && (
-          <CategoryTabs
-            categories={filteredGroups.map((g) => g.category)}
-            activeCategoryId={activeCategoryId}
-            onSelectCategory={handleSelectCategory}
-          />
-        )}
       </div>
 
       {activeScreen === 'menu' && (
@@ -482,8 +503,11 @@ export function TableMenuShell({
             orderCount={orders.length}
             waiterCalled={waiterCalled}
             isCallingWaiter={isCallingWaiter}
+            waterRequested={waterRequested}
+            isRequestingWater={isRequestingWater}
             onTrackOrder={() => setActiveScreen('orders')}
             onCallWaiter={handleCallWaiter}
+            onRequestWater={handleRequestWater}
           />
 
           <FilterBar
@@ -495,20 +519,19 @@ export function TableMenuShell({
             onToggleChefsSpecial={() => setChefsSpecialOnly((v) => !v)}
           />
 
-          {visibleGroups.length === 0 ? (
+          {filteredGroups.length === 0 ? (
             <EmptyFilterState
               onResetFilters={() => {
                 setSearchQuery('');
                 setDietaryFilter('all');
                 setBestsellerOnly(false);
                 setChefsSpecialOnly(false);
-                setSelectedCategoryId('all');
                 setActiveCategoryId('all');
               }}
             />
           ) : (
             <div className="divide-y px-4 sm:px-6" style={{ borderColor: 'var(--hairline)' }}>
-              {visibleGroups.map(({ category, items }, groupIndex) => {
+              {filteredGroups.map(({ category, items }, groupIndex) => {
                 const isCollapsed = Boolean(collapsedCategories[category.id]);
                 return (
                   <section

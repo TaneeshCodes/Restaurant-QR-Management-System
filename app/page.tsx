@@ -1,7 +1,15 @@
-import Link from 'next/link';
 import { QrCode } from 'lucide-react';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
 
-export default function HomePage() {
+async function HomeContent() {
+  await connection();
+  if (process.env.KITCHEN_MODE === '1') {
+    redirect('/kitchen/tamarind-and-copper');
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-[440px] flex-col justify-center px-5 py-12">
       <div
@@ -73,5 +81,13 @@ export default function HomePage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
   );
 }

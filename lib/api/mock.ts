@@ -307,4 +307,12 @@ export const mockApiClient: MenuApiClient = {
       calledAtIso: new Date().toISOString(),
     };
   },
+
+  async requestWater(_sessionId: string): Promise<{ requestedAtIso: string }> {
+    await delay(220);
+    void _sessionId;
+    return {
+      requestedAtIso: new Date().toISOString(),
+    };
+  },
 };

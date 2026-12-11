@@ -2,7 +2,7 @@
 
 import { Flame, Minus, Plus } from 'lucide-react';
 import Image from 'next/image';
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { formatPaise } from '@/lib/format';
 import type { MenuItem } from '@/types';
 import { VegMark } from './VegMark';
@@ -30,8 +30,6 @@ export const MenuItemCard = memo(function MenuItemCard({
   onDecrement,
   isLast = false,
 }: MenuItemCardProps) {
-  const [expandedDesc, setExpandedDesc] = useState(false);
-
   const hasCustomisation =
     (item.variants && item.variants.length > 0) ||
     (item.addOnGroups && item.addOnGroups.length > 0);
@@ -49,26 +47,34 @@ export const MenuItemCard = memo(function MenuItemCard({
         <div className="flex items-center gap-2">
           <VegMark type={item.dietaryType} />
           {item.spiceLevel === 'hot' && (
-            <Flame
-              className="h-3.5 w-3.5 shrink-0 text-[var(--nonveg)]"
-              strokeWidth={1.75}
-              aria-label="Spicy"
+            <Image
+              src="/images/icons/spicy-chilli.png"
+              alt="Spicy"
+              title="Spicy"
+              width={16}
+              height={16}
+              className="h-4 w-4 shrink-0 object-contain"
             />
           )}
           {item.isBestseller && (
             <span
-              className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.04em] text-[var(--nonveg)]"
-              style={{ backgroundColor: 'var(--badge-red-bg)' }}
+              className="inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.04em] text-[var(--gold)]"
+              style={{ backgroundColor: 'var(--badge-gold-bg)' }}
             >
-              Bestseller
+              <Flame className="h-3 w-3 shrink-0" strokeWidth={2} />
+              <span>Bestseller</span>
             </span>
           )}
           {item.isChefsSpecial && (
-            <span
-              className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.04em] text-[var(--nonveg)]"
-              style={{ backgroundColor: 'var(--badge-red-bg)' }}
-            >
-              Chef&apos;s special
+            <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--bg-raised)] px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.04em] text-[var(--text-secondary)]">
+              <Image
+                src="/images/icons/chef-special.png"
+                alt=""
+                width={14}
+                height={14}
+                className="h-3.5 w-3.5 shrink-0 object-contain"
+              />
+              <span>Chef&apos;s special</span>
             </span>
           )}
         </div>
@@ -93,12 +99,7 @@ export const MenuItemCard = memo(function MenuItemCard({
           )}
         </div>
 
-        <p
-          onClick={() => setExpandedDesc((v) => !v)}
-          className={`mt-2 cursor-pointer text-[14px] font-normal leading-[1.5] text-[var(--text-description)] ${
-            expandedDesc ? '' : 'line-clamp-2'
-          }`}
-        >
+        <p className="mt-2 text-[14px] font-normal leading-[1.5] text-[var(--text-description)]">
           {item.description}
         </p>
 
@@ -122,6 +123,7 @@ export const MenuItemCard = memo(function MenuItemCard({
             sizes="(max-width: 640px) 112px, 128px"
             placeholder="blur"
             blurDataURL={item.blurDataUrl}
+            unoptimized={item.imageUrl.startsWith('data:')}
             className={`object-cover ${soldOut ? 'grayscale' : ''}`}
           />
         </div>

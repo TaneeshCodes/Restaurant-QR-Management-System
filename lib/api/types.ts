@@ -37,4 +37,5 @@ export interface MenuApiClient {
   ): () => void;
   requestBill(sessionId: string): Promise<RequestBillResponse>;
   callWaiter(sessionId: string): Promise<{ calledAtIso: string }>;
+  requestWater(sessionId: string): Promise<{ requestedAtIso: string }>;
 }

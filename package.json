@@ -4,8 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:kitchen": "node scripts/dev-kitchen.mjs dev",
     "build": "next build",
     "start": "next start",
+    "start:kitchen": "node scripts/dev-kitchen.mjs start",
     "lint": "eslint"
   },
   "dependencies": {

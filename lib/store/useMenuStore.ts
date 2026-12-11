@@ -42,6 +42,8 @@ interface MenuStoreState {
     orders: Order[];
   }) => void;
   setSession: (session: TableSession) => void;
+  setMenu: (menu: MenuData) => void;
+  setTableLifecycle: (state: TableStateResponse['state']) => void;
   setPhoneVerified: (maskedPhone: string) => void;
   setOrders: (orders: Order[]) => void;
   addOrder: (order: Order) => void;
@@ -152,6 +154,16 @@ export const useMenuStore = create<MenuStoreState>()(
         }),
 
       setSession: (session) => set({ session }),
+
+      setMenu: (menu) => set({ menu }),
+
+      setTableLifecycle: (nextState) =>
+        set((state) => ({
+          tableState: state.tableState
+            ? { ...state.tableState, state: nextState }
+            : null,
+          session: state.session ? { ...state.session, state: nextState } : null,
+        })),
 
       setPhoneVerified: (maskedPhone) =>
         set((state) => ({
