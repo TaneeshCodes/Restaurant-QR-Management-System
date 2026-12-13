@@ -19,6 +19,11 @@ import type {
   KitchenTableOverview,
 } from '@/lib/server/store';
 import type { MenuData } from '@/types';
+import {
+  filterOrdersBySalesDate,
+  SalesCalendar,
+  type SalesDateFilter,
+} from './SalesCalendar';
 
 interface RevenueViewProps {
   orders: KitchenOrderView[];
@@ -35,8 +40,15 @@ export function RevenueView({
   updatingTableCode,
   onToggleTableState,
 }: RevenueViewProps) {
+  const [dateFilter, setDateFilter] = useState<SalesDateFilter>({ mode: 'all' });
+
+  const filteredOrders = useMemo(
+    () => filterOrdersBySalesDate(orders, dateFilter),
+    [orders, dateFilter]
+  );
+
   const analytics = useMemo(() => {
-    const validOrders = orders.filter((o) => o.status !== 'BLOCKED');
+    const validOrders = filteredOrders.filter((o) => o.status !== 'BLOCKED');
     const totalRevenuePaise = validOrders.reduce(
       (sum, o) => sum + o.totalPaise,
       0
@@ -102,7 +114,7 @@ export function RevenueView({
       maxDishQty,
       categoryBreakdown,
     };
-  }, [orders, menu]);
+  }, [filteredOrders, menu]);
 
   const soldOutCount = useMemo(
     () => menu.items.filter((m) => m.isSoldOut).length,
@@ -115,6 +127,13 @@ export function RevenueView({
 
   return (
     <div className="animate-fade-rise space-y-5">
+      {/* Interactive Sales Calendar & Date Filter */}
+      <SalesCalendar
+        orders={orders}
+        filter={dateFilter}
+        onFilterChange={setDateFilter}
+      />
+
       {/* KPI Stat Cards */}
       <section aria-label="Revenue summary">
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
