@@ -223,3 +223,52 @@ h3 {
     stroke-dashoffset: 0;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Kitchen Liquid Glass Theme (scoped to .kitchen-glass)              */
+/* ------------------------------------------------------------------ */
+.kitchen-glass {
+  font-family: 'Manrope Variable', var(--font-body), system-ui, sans-serif;
+  transition: background 0.3s ease, color 0.2s ease;
+}
+
+.kitchen-glass[data-theme='light'] {
+  --bg-page: rgba(255, 255, 253, 0.38);
+  --bg-card: rgba(255, 255, 253, 0.56);
+  --bg-raised: rgba(255, 255, 253, 0.78);
+  --text-primary: #181a18;
+  --text-secondary: #434843;
+  --text-muted: #666c66;
+  --hairline: rgba(255, 255, 255, 0.62);
+  --shadow-sm: 0 24px 48px -30px rgba(52, 58, 52, 0.3),
+    0 8px 20px -14px rgba(52, 58, 52, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  background:
+    radial-gradient(ellipse at 10% 5%, #ebece6 0%, transparent 55%),
+    radial-gradient(ellipse at 92% 42%, #c9cbc4 0%, transparent 56%),
+    #d9dad4;
+}
+
+.kitchen-glass[data-theme='dark'] {
+  --bg-page: rgba(31, 35, 34, 0.48);
+  --bg-card: rgba(37, 42, 40, 0.54);
+  --bg-raised: rgba(48, 54, 51, 0.76);
+  --text-primary: #f2f4f2;
+  --text-secondary: #c7cdc8;
+  --text-muted: #939b95;
+  --hairline: rgba(255, 255, 255, 0.14);
+  --shadow-sm: 0 28px 54px -30px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background:
+    radial-gradient(ellipse at 8% 3%, #454943 0%, transparent 58%),
+    radial-gradient(ellipse at 96% 45%, #343a37 0%, transparent 54%),
+    #272a29;
+}
+
+.kitchen-glass header,
+.kitchen-glass main section,
+.kitchen-glass main article {
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--shadow-sm);
+}

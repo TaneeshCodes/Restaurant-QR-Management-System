@@ -315,10 +315,13 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] pb-16">
+    <div
+      className="kitchen-glass min-h-screen pb-16"
+      data-theme={isDark ? 'dark' : 'light'}
+    >
       {/* Top KDS Header */}
       <header
-        className="sticky top-0 z-30 border-b bg-[var(--bg-card)]"
+        className="sticky top-0 z-30 border-b bg-[var(--bg-card)] print:hidden"
         style={{ borderColor: 'var(--hairline)' }}
       >
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -375,7 +378,10 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
+            <div
+              className="grid w-full grid-cols-4 gap-1 rounded-[14px] border bg-[var(--bg-page)] p-1 sm:flex sm:w-auto sm:items-center sm:gap-1"
+              style={{ borderColor: 'var(--hairline)' }}
+            >
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
