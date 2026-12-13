@@ -158,6 +158,20 @@ export function SalesCalendar({
     });
   }, [filter]);
 
+  const selectedDayOrders = useMemo(() => {
+    if (filter.mode !== 'day' && filter.mode !== 'today') return [];
+    const targetKey =
+      filter.mode === 'today' ? todayKey : filter.dateKey;
+    return orders
+      .filter((o) => o.status !== 'BLOCKED' && toLocalDateKey(o.placedAtIso) === targetKey)
+      .sort(
+        (a, b) =>
+          new Date(b.placedAtIso).getTime() - new Date(a.placedAtIso).getTime()
+      );
+  }, [orders, filter, todayKey]);
+
+  const showDayDetails = filter.mode === 'day' || filter.mode === 'today';
+
   return (
     <section
       aria-label="Sales calendar"
@@ -354,6 +368,74 @@ export function SalesCalendar({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Selected Date Order Details */}
+      {showDayDetails && (
+        <div
+          className="mt-4 border-t pt-4"
+          style={{ borderColor: 'var(--hairline)' }}
+        >
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">
+              Orders on {activeLabel} ({selectedDayOrders.length})
+            </h3>
+            <span className="font-mono text-[12px] font-semibold text-[var(--text-primary)]">
+              {formatPaise(
+                selectedDayOrders.reduce((sum, o) => sum + o.totalPaise, 0)
+              )}
+            </span>
+          </div>
+
+          {selectedDayOrders.length === 0 ? (
+            <p className="rounded-[10px] border bg-[var(--bg-page)] px-3 py-4 text-center text-[13px] text-[var(--text-muted)]" style={{ borderColor: 'var(--hairline)' }}>
+              No orders placed on {activeLabel}.
+            </p>
+          ) : (
+            <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+              {selectedDayOrders.map((order) => {
+                const timeLabel = new Date(order.placedAtIso).toLocaleTimeString(
+                  'en-IN',
+                  { hour: '2-digit', minute: '2-digit' }
+                );
+                return (
+                  <div
+                    key={order.id}
+                    className="rounded-[10px] border bg-[var(--bg-page)] px-3 py-2.5 text-[12px]"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-[var(--text-primary)]">
+                          {order.orderNumber}
+                        </span>
+                        <span className="rounded bg-[var(--bg-raised)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]">
+                          {order.tableCode}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                          {timeLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          {order.status}
+                        </span>
+                        <span className="font-mono font-semibold text-[var(--text-primary)]">
+                          {formatPaise(order.totalPaise)}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-[12px] text-[var(--text-secondary)]">
+                      {order.items
+                        .map((item) => `${item.quantity}× ${item.name}`)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </section>

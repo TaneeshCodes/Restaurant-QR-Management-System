@@ -127,13 +127,6 @@ export function RevenueView({
 
   return (
     <div className="animate-fade-rise space-y-5">
-      {/* Interactive Sales Calendar & Date Filter */}
-      <SalesCalendar
-        orders={orders}
-        filter={dateFilter}
-        onFilterChange={setDateFilter}
-      />
-
       {/* KPI Stat Cards */}
       <section aria-label="Revenue summary">
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
@@ -200,13 +193,14 @@ export function RevenueView({
         </div>
       </section>
 
-      {/* Top Selling Dishes + Table Controls */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <section
-          aria-label="Top selling dishes"
-          className="rounded-[16px] border bg-[var(--bg-card)] p-5 lg:col-span-2"
-          style={{ borderColor: 'var(--hairline)' }}
-        >
+      {/* Top Selling Dishes + Sales Calendar (left) & Table Controls (right) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-start">
+        <div className="space-y-4 lg:col-span-2">
+          <section
+            aria-label="Top selling dishes"
+            className="rounded-[16px] border bg-[var(--bg-card)] p-5"
+            style={{ borderColor: 'var(--hairline)' }}
+          >
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-[20px] font-semibold text-[var(--text-primary)]">
               Top selling dishes
@@ -278,7 +272,14 @@ export function RevenueView({
               ))}
             </div>
           </div>
-        </section>
+          </section>
+
+          <SalesCalendar
+            orders={orders}
+            filter={dateFilter}
+            onFilterChange={setDateFilter}
+          />
+        </div>
 
         <section
           aria-label="Table controls"
