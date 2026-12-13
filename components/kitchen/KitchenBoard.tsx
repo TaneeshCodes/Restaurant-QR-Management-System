@@ -12,6 +12,7 @@ import {
   Flame,
   Moon,
   Plus,
+  QrCode,
   Receipt,
   Search,
   Sun,
@@ -34,6 +35,7 @@ import type {
 } from '@/lib/server/store';
 import type { MenuData, OrderStatus, Restaurant } from '@/types';
 import { MenuManagerView, RevenueView } from './AdminPanel';
+import { TableQrCodesView } from './TableQrCodesView';
 
 interface KitchenBoardProps {
   restaurantSlug: string;
@@ -104,7 +106,7 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
   const [requests, setRequests] = useState<TableServiceRequest[]>([]);
   const [menu, setMenu] = useState<MenuData | null>(null);
   const [tables, setTables] = useState<KitchenTableOverview[]>([]);
-  const [activeTab, setActiveTab] = useState<'orders' | 'revenue' | 'menu'>(
+  const [activeTab, setActiveTab] = useState<'orders' | 'revenue' | 'menu' | 'qr'>(
     'orders'
   );
   const [menuSearch, setMenuSearch] = useState('');
@@ -373,7 +375,7 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
+            <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
@@ -433,6 +435,25 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
                   strokeWidth={1.75}
                 />
                 <span>Menu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('qr')}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors ${
+                  activeTab === 'qr'
+                    ? isDark
+                      ? 'border-emerald-400/80 bg-emerald-950/40 text-white'
+                      : 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                    : 'bg-[var(--bg-page)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+                style={
+                  activeTab === 'qr'
+                    ? undefined
+                    : { borderColor: 'var(--hairline)' }
+                }
+              >
+                <QrCode className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span>Table QRs</span>
               </button>
             </div>
 
@@ -532,7 +553,13 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 pt-5 sm:px-6">
-        {activeTab === 'revenue' && menu ? (
+        {activeTab === 'qr' ? (
+          <TableQrCodesView
+            restaurantSlug={restaurantSlug}
+            restaurantName={restaurant?.name ?? 'Tamarind & Copper'}
+            tables={tables}
+          />
+        ) : activeTab === 'revenue' && menu ? (
           <RevenueView
             orders={orders}
             menu={menu}

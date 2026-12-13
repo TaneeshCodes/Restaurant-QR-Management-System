@@ -383,7 +383,16 @@ export interface KitchenTableOverview {
 export async function getServerTablesOverview(
   slug: string
 ): Promise<KitchenTableOverview[]> {
-  const defaultTables = ['T-02', 'T-04', 'T-05', 'T-09'];
+  const defaultTables = [
+    'T-01',
+    'T-02',
+    'T-03',
+    'T-04',
+    'T-05',
+    'T-06',
+    'T-07',
+    'T-08',
+  ];
   const allCodes = new Set<string>(defaultTables);
 
   const sb = getSupabaseAdmin();
