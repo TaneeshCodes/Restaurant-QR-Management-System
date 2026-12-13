@@ -1118,7 +1118,7 @@ export async function createServerTableRequest(
       type,
       note,
       createdAtIso: new Date().toISOString(),
-      resolved: Boolean(paid),
+      resolved: false,
     };
 
     const { error: insErr } = await sb.from('qr_table_requests').insert({
@@ -1157,7 +1157,7 @@ export async function createServerTableRequest(
     type,
     note,
     createdAtIso: new Date().toISOString(),
-    resolved: Boolean(paid),
+    resolved: false,
   };
 
   const existing = store.requestsByRestaurant.get(slug) ?? [];
