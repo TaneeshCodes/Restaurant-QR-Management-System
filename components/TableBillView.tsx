@@ -135,7 +135,8 @@ export function TableBillView({
   }, [qrHelpers, waitingForUpiApp, restaurant.name, tableCode]);
 
   const handlePayAction = async (order: { method?: string }) => {
-    await apiClient.requestBill(sessionId);
+    const isPaid = order.method === 'qr';
+    await apiClient.requestBill(sessionId, { paid: isPaid });
     onBillRequested();
     if (order.method === 'qr') {
       setStatusBanner('Payment confirmed via UPI');

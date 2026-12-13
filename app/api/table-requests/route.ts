@@ -9,6 +9,7 @@ export async function POST(req: Request) {
     sessionId?: string;
     type?: TableServiceRequest['type'];
     note?: string;
+    paid?: boolean;
   };
 
   if (!body.sessionId || !body.type) {
@@ -18,6 +19,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const created = await createServerTableRequest(body.sessionId, body.type, body.note);
+  const created = await createServerTableRequest(
+    body.sessionId,
+    body.type,
+    body.note,
+    body.paid
+  );
   return NextResponse.json(created, { status: 201 });
 }

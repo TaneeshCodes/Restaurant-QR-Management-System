@@ -131,10 +131,17 @@ export const httpApiClient: MenuApiClient = {
     };
   },
 
-  async requestBill(sessionId: string): Promise<RequestBillResponse> {
+  async requestBill(
+    sessionId: string,
+    options?: { paid?: boolean }
+  ): Promise<RequestBillResponse> {
     await requestJson('/api/table-requests', {
       method: 'POST',
-      body: JSON.stringify({ sessionId, type: 'bill' }),
+      body: JSON.stringify({
+        sessionId,
+        type: 'bill',
+        paid: options?.paid,
+      }),
     });
     return {
       billRequested: true,

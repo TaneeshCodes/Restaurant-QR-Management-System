@@ -35,7 +35,10 @@ export interface MenuApiClient {
     sessionId: string,
     callback: (orders: Order[]) => void
   ): () => void;
-  requestBill(sessionId: string): Promise<RequestBillResponse>;
+  requestBill(
+    sessionId: string,
+    options?: { paid?: boolean }
+  ): Promise<RequestBillResponse>;
   callWaiter(sessionId: string): Promise<{ calledAtIso: string }>;
   requestWater(sessionId: string): Promise<{ requestedAtIso: string }>;
 }

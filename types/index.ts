@@ -165,6 +165,7 @@ export interface TableSession {
   phoneVerified: boolean;
   maskedPhone?: string;
   billRequested?: boolean;
+  billPaid?: boolean;
 }
 
 export interface TableStateResponse {
