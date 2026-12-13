@@ -12,7 +12,7 @@ export async function POST(
   const body = (await req.json().catch(() => ({}))) as Partial<CreateMenuItemInput>;
 
   try {
-    const menu = createServerMenuItem(slug, {
+    const menu = await createServerMenuItem(slug, {
       categoryId: body.categoryId ?? '',
       name: body.name ?? '',
       description: body.description,

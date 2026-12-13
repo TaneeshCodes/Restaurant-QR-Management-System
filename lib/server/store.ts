@@ -12,6 +12,7 @@ import type {
   TableSession,
   TableStateResponse,
 } from '@/types';
+import { getSupabaseAdmin } from './supabase';
 
 export interface TableServiceRequest {
   id: string;
@@ -129,13 +130,11 @@ function getStore(): ServerState {
     };
   }
   const store = globalForStore.__qrMenuServerStore;
-  // Ensure new Map fields exist even if globalThis survived HMR from an older schema
   store.menuOverridesByRestaurant ??= new Map();
   store.addedMenuItemsByRestaurant ??= new Map();
   store.tableStateOverrides ??= new Map();
   loadFromDisk(store);
 
-  // Watch for changes written by a separate Next.js process (e.g. dev vs dev:kitchen)
   if (!globalForStore.__qrMenuWatcherStarted) {
     globalForStore.__qrMenuWatcherStarted = true;
     setInterval(() => {
@@ -168,7 +167,9 @@ function broadcast(event: {
   sessionId?: string;
 }) {
   const store = getStore();
-  saveToDisk(store);
+  if (!getSupabaseAdmin()) {
+    saveToDisk(store);
+  }
   store.listeners.forEach((cb) => {
     try {
       cb(event);
@@ -194,14 +195,46 @@ function getDemoScenario(tableCode: string): 'open' | 'closed' | 'pin' | 'flagge
   return 'open';
 }
 
+function assertNoSupabaseError(error: { message: string } | null, context: string) {
+  if (error) {
+    throw new Error(`Supabase error (${context}): ${error.message}`);
+  }
+}
+
 export function getServerRestaurant(slug: string) {
   return getMockRestaurantBySlug(slug);
 }
 
-export function getServerMenu(slug: string) {
-  const store = getStore();
-  const overrides = store.menuOverridesByRestaurant.get(slug) ?? {};
-  const added = store.addedMenuItemsByRestaurant.get(slug) ?? [];
+export async function getServerMenu(slug: string) {
+  const sb = getSupabaseAdmin();
+  let overrides: Record<string, MenuItemOverride> = {};
+  let added: MenuItem[] = [];
+
+  if (sb) {
+    const [ovRes, addRes] = await Promise.all([
+      sb
+        .from('qr_menu_overrides')
+        .select('item_id, data')
+        .eq('restaurant_slug', slug),
+      sb
+        .from('qr_added_menu_items')
+        .select('data')
+        .eq('restaurant_slug', slug)
+        .order('created_at', { ascending: false }),
+    ]);
+    assertNoSupabaseError(ovRes.error, 'getServerMenu overrides');
+    assertNoSupabaseError(addRes.error, 'getServerMenu added');
+
+    for (const row of ovRes.data ?? []) {
+      overrides[row.item_id as string] = row.data as MenuItemOverride;
+    }
+    added = (addRes.data ?? []).map((row) => row.data as MenuItem);
+  } else {
+    const store = getStore();
+    overrides = store.menuOverridesByRestaurant.get(slug) ?? {};
+    added = store.addedMenuItemsByRestaurant.get(slug) ?? [];
+  }
+
   return {
     categories: MOCK_MENU_DATA.categories,
     items: [...MOCK_MENU_DATA.items, ...added].map((item) => {
@@ -222,23 +255,49 @@ export function getServerMenu(slug: string) {
   };
 }
 
-export function updateServerMenuItem(
+export async function updateServerMenuItem(
   slug: string,
   itemId: string,
   patch: MenuItemOverride
 ) {
-  const store = getStore();
-  const exists = getServerMenu(slug).items.some((m) => m.id === itemId);
+  const menu = await getServerMenu(slug);
+  const exists = menu.items.some((m) => m.id === itemId);
   if (!exists) throw new Error('Menu item not found.');
-  const current = store.menuOverridesByRestaurant.get(slug) ?? {};
-  const nextItemOverride = {
-    ...(current[itemId] ?? {}),
-    ...patch,
-  };
-  store.menuOverridesByRestaurant.set(slug, {
-    ...current,
-    [itemId]: nextItemOverride,
-  });
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: existingRow, error: readErr } = await sb
+      .from('qr_menu_overrides')
+      .select('data')
+      .eq('restaurant_slug', slug)
+      .eq('item_id', itemId)
+      .maybeSingle();
+    assertNoSupabaseError(readErr, 'updateServerMenuItem read');
+
+    const nextItemOverride: MenuItemOverride = {
+      ...((existingRow?.data as MenuItemOverride | undefined) ?? {}),
+      ...patch,
+    };
+
+    const { error: writeErr } = await sb.from('qr_menu_overrides').upsert(
+      {
+        restaurant_slug: slug,
+        item_id: itemId,
+        data: nextItemOverride,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'restaurant_slug,item_id' }
+    );
+    assertNoSupabaseError(writeErr, 'updateServerMenuItem upsert');
+  } else {
+    const store = getStore();
+    const current = store.menuOverridesByRestaurant.get(slug) ?? {};
+    store.menuOverridesByRestaurant.set(slug, {
+      ...current,
+      [itemId]: { ...(current[itemId] ?? {}), ...patch },
+    });
+  }
+
   broadcast({ type: 'menu', restaurantSlug: slug });
   return getServerMenu(slug);
 }
@@ -263,11 +322,10 @@ export interface CreateMenuItemInput {
   isBestseller?: boolean;
 }
 
-export function createServerMenuItem(
+export async function createServerMenuItem(
   slug: string,
   input: CreateMenuItemInput
 ) {
-  const store = getStore();
   const name = input.name.trim();
   if (!name) throw new Error('Dish name is required.');
   if (!Number.isSafeInteger(input.pricePaise) || input.pricePaise <= 0) {
@@ -278,7 +336,6 @@ export function createServerMenuItem(
   );
   if (!validCategory) throw new Error('Invalid category.');
 
-  const existing = store.addedMenuItemsByRestaurant.get(slug) ?? [];
   const fallbackImage =
     DEFAULT_CATEGORY_IMAGE[input.categoryId] ?? '/images/dishes/paneer-tikka.png';
   const newItem: MenuItem = {
@@ -299,7 +356,20 @@ export function createServerMenuItem(
     isSoldOut: false,
   };
 
-  store.addedMenuItemsByRestaurant.set(slug, [newItem, ...existing]);
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from('qr_added_menu_items').insert({
+      id: newItem.id,
+      restaurant_slug: slug,
+      data: newItem,
+    });
+    assertNoSupabaseError(error, 'createServerMenuItem');
+  } else {
+    const store = getStore();
+    const existing = store.addedMenuItemsByRestaurant.get(slug) ?? [];
+    store.addedMenuItemsByRestaurant.set(slug, [newItem, ...existing]);
+  }
+
   broadcast({ type: 'menu', restaurantSlug: slug });
   return getServerMenu(slug);
 }
@@ -310,10 +380,71 @@ export interface KitchenTableOverview {
   activeOrdersCount: number;
 }
 
-export function getServerTablesOverview(slug: string): KitchenTableOverview[] {
-  const store = getStore();
+export async function getServerTablesOverview(
+  slug: string
+): Promise<KitchenTableOverview[]> {
   const defaultTables = ['T-02', 'T-04', 'T-05', 'T-09'];
   const allCodes = new Set<string>(defaultTables);
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const [sessRes, stateRes, ordersRes] = await Promise.all([
+      sb.from('qr_sessions').select('id, table_code, data').eq('restaurant_slug', slug),
+      sb
+        .from('qr_table_states')
+        .select('table_code, state')
+        .eq('restaurant_slug', slug),
+      sb
+        .from('qr_orders')
+        .select('session_id, data')
+        .eq('restaurant_slug', slug),
+    ]);
+    assertNoSupabaseError(sessRes.error, 'getServerTablesOverview sessions');
+    assertNoSupabaseError(stateRes.error, 'getServerTablesOverview states');
+    assertNoSupabaseError(ordersRes.error, 'getServerTablesOverview orders');
+
+    const sessionMap = new Map<string, TableSession>();
+    for (const row of sessRes.data ?? []) {
+      const s = row.data as TableSession;
+      sessionMap.set(row.id as string, s);
+      allCodes.add(s.tableCode);
+    }
+
+    const stateMap = new Map<string, 'OPEN' | 'CLOSED'>();
+    for (const row of stateRes.data ?? []) {
+      stateMap.set(
+        (row.table_code as string).toUpperCase(),
+        row.state as 'OPEN' | 'CLOSED'
+      );
+      allCodes.add((row.table_code as string).toUpperCase());
+    }
+
+    const ordersBySession = new Map<string, Order[]>();
+    for (const row of ordersRes.data ?? []) {
+      const sid = row.session_id as string;
+      const list = ordersBySession.get(sid) ?? [];
+      list.push(row.data as Order);
+      ordersBySession.set(sid, list);
+    }
+
+    return Array.from(allCodes)
+      .sort()
+      .map((code) => {
+        const sessionId = `sess-${slug}-${code}`;
+        const override = stateMap.get(code);
+        const session = sessionMap.get(sessionId);
+        const scenario = getDemoScenario(code);
+        const state: 'OPEN' | 'CLOSED' =
+          override ?? session?.state ?? (scenario === 'closed' ? 'CLOSED' : 'OPEN');
+        const orders = ordersBySession.get(sessionId) ?? [];
+        const activeOrdersCount = orders.filter(
+          (o) => o.status !== 'SERVED' && o.status !== 'BLOCKED'
+        ).length;
+        return { tableCode: code, state, activeOrdersCount };
+      });
+  }
+
+  const store = getStore();
   for (const session of store.sessions.values()) {
     if (session.restaurantSlug === slug) {
       allCodes.add(session.tableCode);
@@ -337,40 +468,98 @@ export function getServerTablesOverview(slug: string): KitchenTableOverview[] {
     });
 }
 
-export function setServerTableLifecycle(
+export async function setServerTableLifecycle(
   slug: string,
   tableCode: string,
   state: 'OPEN' | 'CLOSED'
-): KitchenTableOverview[] {
-  const store = getStore();
+): Promise<KitchenTableOverview[]> {
   const upper = tableCode.toUpperCase();
   const sessionId = `sess-${slug}-${upper}`;
-  store.tableStateOverrides.set(sessionId, state);
-  const existing = store.sessions.get(sessionId);
-  if (existing) {
-    existing.state = state;
-    if (state === 'OPEN' && !existing.proofs.includes('staff_open')) {
-      existing.proofs = [...existing.proofs, 'staff_open'];
+  const sb = getSupabaseAdmin();
+
+  if (sb) {
+    const { error: stateErr } = await sb.from('qr_table_states').upsert(
+      {
+        restaurant_slug: slug,
+        table_code: upper,
+        state,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'restaurant_slug,table_code' }
+    );
+    assertNoSupabaseError(stateErr, 'setServerTableLifecycle state');
+
+    const { data: sessRow, error: sessErr } = await sb
+      .from('qr_sessions')
+      .select('data')
+      .eq('id', sessionId)
+      .maybeSingle();
+    assertNoSupabaseError(sessErr, 'setServerTableLifecycle read session');
+
+    if (sessRow?.data) {
+      const existing = sessRow.data as TableSession;
+      existing.state = state;
+      if (state === 'OPEN' && !existing.proofs.includes('staff_open')) {
+        existing.proofs = [...existing.proofs, 'staff_open'];
+      }
+      const { error: upErr } = await sb
+        .from('qr_sessions')
+        .update({ data: existing, updated_at: new Date().toISOString() })
+        .eq('id', sessionId);
+      assertNoSupabaseError(upErr, 'setServerTableLifecycle update session');
+    }
+  } else {
+    const store = getStore();
+    store.tableStateOverrides.set(sessionId, state);
+    const existing = store.sessions.get(sessionId);
+    if (existing) {
+      existing.state = state;
+      if (state === 'OPEN' && !existing.proofs.includes('staff_open')) {
+        existing.proofs = [...existing.proofs, 'staff_open'];
+      }
     }
   }
+
   broadcast({ type: 'table', restaurantSlug: slug, sessionId });
   return getServerTablesOverview(slug);
 }
 
-export function getServerTableState(
+export async function getServerTableState(
   slug: string,
   tableCode: string
-): TableStateResponse {
-  const store = getStore();
-  const scenario = getDemoScenario(tableCode);
-  const sessionId = `sess-${slug}-${tableCode.toUpperCase()}`;
-  const overrideState = store.tableStateOverrides.get(sessionId);
+): Promise<TableStateResponse> {
+  const upper = tableCode.toUpperCase();
+  const scenario = getDemoScenario(upper);
+  const sessionId = `sess-${slug}-${upper}`;
+
+  let overrideState: 'OPEN' | 'CLOSED' | undefined;
+  let existing: TableSession | undefined;
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const [stateRes, sessRes] = await Promise.all([
+      sb
+        .from('qr_table_states')
+        .select('state')
+        .eq('restaurant_slug', slug)
+        .eq('table_code', upper)
+        .maybeSingle(),
+      sb.from('qr_sessions').select('data').eq('id', sessionId).maybeSingle(),
+    ]);
+    assertNoSupabaseError(stateRes.error, 'getServerTableState state');
+    assertNoSupabaseError(sessRes.error, 'getServerTableState session');
+    overrideState = stateRes.data?.state as 'OPEN' | 'CLOSED' | undefined;
+    existing = sessRes.data?.data as TableSession | undefined;
+  } else {
+    const store = getStore();
+    overrideState = store.tableStateOverrides.get(sessionId);
+    existing = store.sessions.get(sessionId);
+  }
 
   if (overrideState === 'CLOSED' || (!overrideState && scenario === 'closed')) {
     return { state: 'CLOSED', trustLevel: 'LOW', proofs: [] };
   }
 
-  const existing = store.sessions.get(sessionId);
   if (existing) {
     return {
       state: existing.state,
@@ -403,14 +592,83 @@ export function getServerTableState(
   };
 }
 
-export function createOrJoinServerSession(
+export async function createOrJoinServerSession(
   slug: string,
   tableCode: string,
   proofs: Proof[]
-): TableSession {
+): Promise<TableSession> {
+  const upper = tableCode.toUpperCase();
+  const scenario = getDemoScenario(upper);
+  const sessionId = `sess-${slug}-${upper}`;
+  const sb = getSupabaseAdmin();
+
+  if (sb) {
+    const [stateRes, sessRes] = await Promise.all([
+      sb
+        .from('qr_table_states')
+        .select('state')
+        .eq('restaurant_slug', slug)
+        .eq('table_code', upper)
+        .maybeSingle(),
+      sb.from('qr_sessions').select('data').eq('id', sessionId).maybeSingle(),
+    ]);
+    assertNoSupabaseError(stateRes.error, 'createOrJoinServerSession state');
+    assertNoSupabaseError(sessRes.error, 'createOrJoinServerSession read');
+
+    const overrideState = stateRes.data?.state as 'OPEN' | 'CLOSED' | undefined;
+    const existing = sessRes.data?.data as TableSession | undefined;
+
+    if (existing) {
+      if (overrideState) existing.state = overrideState;
+      existing.proofs = Array.from(new Set([...existing.proofs, ...proofs]));
+      const { error: upErr } = await sb
+        .from('qr_sessions')
+        .update({ data: existing, updated_at: new Date().toISOString() })
+        .eq('id', sessionId);
+      assertNoSupabaseError(upErr, 'createOrJoinServerSession update');
+      return { ...existing };
+    }
+
+    const effectiveState: 'OPEN' | 'CLOSED' =
+      overrideState ?? (scenario === 'closed' ? 'CLOSED' : 'OPEN');
+
+    const baseProofs: Proof[] =
+      effectiveState === 'CLOSED'
+        ? proofs
+        : Array.from(new Set<Proof>(['staff_open', 'dynamic_qr', ...proofs]));
+
+    const session: TableSession = {
+      sessionId,
+      restaurantSlug: slug,
+      tableCode: upper,
+      state: effectiveState,
+      trustLevel:
+        effectiveState === 'CLOSED'
+          ? 'LOW'
+          : baseProofs.includes('nfc')
+          ? 'HIGH'
+          : 'MEDIUM',
+      proofs: baseProofs,
+      isMember: scenario !== 'pin',
+      requiresPin: scenario === 'pin',
+      phoneVerified: false,
+    };
+
+    const { error: insErr } = await sb.from('qr_sessions').upsert(
+      {
+        id: sessionId,
+        restaurant_slug: slug,
+        table_code: upper,
+        data: session,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    assertNoSupabaseError(insErr, 'createOrJoinServerSession insert');
+    return { ...session };
+  }
+
   const store = getStore();
-  const scenario = getDemoScenario(tableCode);
-  const sessionId = `sess-${slug}-${tableCode.toUpperCase()}`;
   const overrideState = store.tableStateOverrides.get(sessionId);
   const existing = store.sessions.get(sessionId);
   if (existing) {
@@ -430,7 +688,7 @@ export function createOrJoinServerSession(
   const session: TableSession = {
     sessionId,
     restaurantSlug: slug,
-    tableCode: tableCode.toUpperCase(),
+    tableCode: upper,
     state: effectiveState,
     trustLevel:
       effectiveState === 'CLOSED'
@@ -449,16 +707,40 @@ export function createOrJoinServerSession(
   return { ...session };
 }
 
-export function joinServerSessionWithPin(
+export async function joinServerSessionWithPin(
   sessionId: string,
   pin: string
-): TableSession {
-  const store = getStore();
+): Promise<TableSession> {
   if (pin !== '1234') {
     throw new Error(
       'Incorrect table PIN. Ask someone at your table or check with staff (demo PIN: 1234).'
     );
   }
+
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: row, error } = await sb
+      .from('qr_sessions')
+      .select('data')
+      .eq('id', sessionId)
+      .maybeSingle();
+    assertNoSupabaseError(error, 'joinServerSessionWithPin read');
+    const existing = row?.data as TableSession | undefined;
+    if (!existing) {
+      throw new Error('Table session not found.');
+    }
+    existing.isMember = true;
+    existing.requiresPin = false;
+    existing.trustLevel = 'HIGH';
+    const { error: upErr } = await sb
+      .from('qr_sessions')
+      .update({ data: existing, updated_at: new Date().toISOString() })
+      .eq('id', sessionId);
+    assertNoSupabaseError(upErr, 'joinServerSessionWithPin update');
+    return { ...existing };
+  }
+
+  const store = getStore();
   const existing = store.sessions.get(sessionId);
   if (!existing) {
     throw new Error('Table session not found.');
@@ -470,12 +752,40 @@ export function joinServerSessionWithPin(
   return { ...existing };
 }
 
-export function placeServerOrder(
+async function allocateOrderSequence(): Promise<number> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb.rpc('qr_next_order_number');
+    if (!error && typeof data === 'number') {
+      return data;
+    }
+    // Fallback if RPC isn't created yet
+    return Math.floor(Date.now() / 1000) % 100000;
+  }
+  const store = getStore();
+  store.orderSequence += 1;
+  return store.orderSequence;
+}
+
+export async function placeServerOrder(
   sessionId: string,
   items: PlaceOrderItemPayload[]
-): Order {
-  const store = getStore();
-  const session = store.sessions.get(sessionId);
+): Promise<Order> {
+  const sb = getSupabaseAdmin();
+  let session: TableSession | undefined;
+
+  if (sb) {
+    const { data: row, error } = await sb
+      .from('qr_sessions')
+      .select('data')
+      .eq('id', sessionId)
+      .maybeSingle();
+    assertNoSupabaseError(error, 'placeServerOrder read session');
+    session = row?.data as TableSession | undefined;
+  } else {
+    session = getStore().sessions.get(sessionId);
+  }
+
   if (!session || session.state === 'CLOSED') {
     throw new Error('This table is currently closed. Ask staff to start your table.');
   }
@@ -483,18 +793,15 @@ export function placeServerOrder(
     throw new Error('Your cart is empty.');
   }
 
-  const menuOverrides =
-    store.menuOverridesByRestaurant.get(session.restaurantSlug) ?? {};
-
-  const serverMenuItems = getServerMenu(session.restaurantSlug).items;
+  const serverMenu = await getServerMenu(session.restaurantSlug);
+  const serverMenuItems = serverMenu.items;
 
   const lineItems: OrderLineItem[] = items.map((payload, idx) => {
     const menuItem = serverMenuItems.find((m) => m.id === payload.menuItemId);
     if (!menuItem) {
       throw new Error(`Item ${payload.menuItemId} is no longer available.`);
     }
-    const isSoldOut = menuOverrides[menuItem.id]?.isSoldOut ?? menuItem.isSoldOut;
-    if (isSoldOut) {
+    if (menuItem.isSoldOut) {
       throw new Error(`${menuItem.name} is sold out.`);
     }
 
@@ -530,14 +837,14 @@ export function placeServerOrder(
   });
 
   const subtotalPaise = lineItems.reduce((sum, l) => sum + l.lineTotalPaise, 0);
-  store.orderSequence += 1;
+  const seq = await allocateOrderSequence();
   const isFlaggedTable =
     session.tableCode === 'T-09' || session.tableCode === 'FLAGGED';
   const initialStatus: OrderStatus = isFlaggedTable ? 'FLAGGED' : 'PLACED';
 
   const order: Order = {
-    id: `ord-${Date.now()}-${store.orderSequence}`,
-    orderNumber: `TC-${store.orderSequence}`,
+    id: `ord-${Date.now()}-${seq}`,
+    orderNumber: `TC-${seq}`,
     sessionId,
     status: initialStatus,
     items: lineItems,
@@ -550,35 +857,86 @@ export function placeServerOrder(
       : undefined,
   };
 
-  const existingOrders = store.ordersBySession.get(sessionId) ?? [];
-  store.ordersBySession.set(sessionId, [order, ...existingOrders]);
+  if (sb) {
+    const { error } = await sb.from('qr_orders').insert({
+      id: order.id,
+      order_number: order.orderNumber,
+      session_id: sessionId,
+      restaurant_slug: session.restaurantSlug,
+      table_code: session.tableCode,
+      placed_at: order.placedAtIso,
+      data: order,
+      updated_at: new Date().toISOString(),
+    });
+    assertNoSupabaseError(error, 'placeServerOrder insert');
+  } else {
+    const store = getStore();
+    const existingOrders = store.ordersBySession.get(sessionId) ?? [];
+    store.ordersBySession.set(sessionId, [order, ...existingOrders]);
+    if (initialStatus === 'PLACED') {
+      const restaurantSlug = session.restaurantSlug;
+      setTimeout(() => {
+        const list = store.ordersBySession.get(sessionId);
+        const target = list?.find((o) => o.id === order.id);
+        if (target && target.status === 'PLACED') {
+          target.status = 'VERIFIED';
+          broadcast({
+            type: 'orders',
+            restaurantSlug,
+            sessionId,
+          });
+        }
+      }, 1200);
+    }
+  }
+
   broadcast({
     type: 'orders',
     restaurantSlug: session.restaurantSlug,
     sessionId,
   });
 
-  // Automatically verify presence (PLACED -> VERIFIED) after 1.2s;
-  // Kitchen staff controls ACCEPTED -> PREPARING -> SERVED from KDS.
-  if (initialStatus === 'PLACED') {
-    setTimeout(() => {
-      const list = store.ordersBySession.get(sessionId);
-      const target = list?.find((o) => o.id === order.id);
-      if (target && target.status === 'PLACED') {
-        target.status = 'VERIFIED';
-        broadcast({
-          type: 'orders',
-          restaurantSlug: session.restaurantSlug,
-          sessionId,
-        });
-      }
-    }, 1200);
-  }
-
   return order;
 }
 
-export function getServerOrdersBySession(sessionId: string): Order[] {
+async function promotePlacedOrdersIfReady(orders: Order[]) {
+  const sb = getSupabaseAdmin();
+  if (!sb) return;
+  const now = Date.now();
+  const toPromote = orders.filter(
+    (o) =>
+      o.status === 'PLACED' &&
+      now - new Date(o.placedAtIso).getTime() >= 1200
+  );
+  if (toPromote.length === 0) return;
+
+  await Promise.all(
+    toPromote.map(async (order) => {
+      order.status = 'VERIFIED';
+      await sb
+        .from('qr_orders')
+        .update({ data: order, updated_at: new Date().toISOString() })
+        .eq('id', order.id);
+    })
+  );
+}
+
+export async function getServerOrdersBySession(
+  sessionId: string
+): Promise<Order[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from('qr_orders')
+      .select('data')
+      .eq('session_id', sessionId)
+      .order('placed_at', { ascending: false });
+    assertNoSupabaseError(error, 'getServerOrdersBySession');
+    const orders = (data ?? []).map((row) => row.data as Order);
+    await promotePlacedOrdersIfReady(orders);
+    return orders;
+  }
+
   const store = getStore();
   return [...(store.ordersBySession.get(sessionId) ?? [])];
 }
@@ -588,7 +946,26 @@ export interface KitchenOrderView extends Order {
   restaurantSlug: string;
 }
 
-export function getServerKitchenOrders(slug: string): KitchenOrderView[] {
+export async function getServerKitchenOrders(
+  slug: string
+): Promise<KitchenOrderView[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from('qr_orders')
+      .select('table_code, restaurant_slug, data')
+      .eq('restaurant_slug', slug)
+      .order('placed_at', { ascending: false });
+    assertNoSupabaseError(error, 'getServerKitchenOrders');
+    const rawOrders = (data ?? []).map((row) => row.data as Order);
+    await promotePlacedOrdersIfReady(rawOrders);
+    return (data ?? []).map((row) => ({
+      ...(row.data as Order),
+      tableCode: row.table_code as string,
+      restaurantSlug: row.restaurant_slug as string,
+    }));
+  }
+
   const store = getStore();
   const result: KitchenOrderView[] = [];
   for (const [sessionId, orders] of store.ordersBySession.entries()) {
@@ -608,11 +985,42 @@ export function getServerKitchenOrders(slug: string): KitchenOrderView[] {
   );
 }
 
-export function updateServerOrderStatus(
+export async function updateServerOrderStatus(
   orderId: string,
   nextStatus: OrderStatus,
   statusNote?: string
-): KitchenOrderView {
+): Promise<KitchenOrderView> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: row, error } = await sb
+      .from('qr_orders')
+      .select('session_id, restaurant_slug, table_code, data')
+      .eq('id', orderId)
+      .maybeSingle();
+    assertNoSupabaseError(error, 'updateServerOrderStatus read');
+    if (!row) throw new Error('Order not found.');
+
+    const target = row.data as Order;
+    target.status = nextStatus;
+    target.statusNote = statusNote;
+
+    const { error: upErr } = await sb
+      .from('qr_orders')
+      .update({ data: target, updated_at: new Date().toISOString() })
+      .eq('id', orderId);
+    assertNoSupabaseError(upErr, 'updateServerOrderStatus update');
+
+    const restaurantSlug = row.restaurant_slug as string;
+    const sessionId = row.session_id as string;
+    broadcast({ type: 'orders', restaurantSlug, sessionId });
+
+    return {
+      ...target,
+      tableCode: row.table_code as string,
+      restaurantSlug,
+    };
+  }
+
   const store = getStore();
   for (const [sessionId, orders] of store.ordersBySession.entries()) {
     const target = orders.find((o) => o.id === orderId);
@@ -636,15 +1044,93 @@ export function updateServerOrderStatus(
   throw new Error('Order not found.');
 }
 
-export function createServerTableRequest(
+function parseSessionIdFallback(sessionId: string): {
+  slug: string;
+  tableCode: string;
+} {
+  // Format: sess-<slug>-<tableCode>
+  if (sessionId.startsWith('sess-')) {
+    const rest = sessionId.slice(5);
+    const lastDash = rest.lastIndexOf('-');
+    if (lastDash > 0) {
+      // Handle table codes like T-04 (which contain a dash)
+      const secondLastDash = rest.lastIndexOf('-', lastDash - 1);
+      if (
+        secondLastDash > 0 &&
+        /^[A-Za-z]-\d+$/.test(rest.slice(secondLastDash + 1))
+      ) {
+        return {
+          slug: rest.slice(0, secondLastDash),
+          tableCode: rest.slice(secondLastDash + 1).toUpperCase(),
+        };
+      }
+      return {
+        slug: rest.slice(0, lastDash),
+        tableCode: rest.slice(lastDash + 1).toUpperCase(),
+      };
+    }
+  }
+  return { slug: 'tamarind-and-copper', tableCode: 'T-04' };
+}
+
+export async function createServerTableRequest(
   sessionId: string,
   type: TableServiceRequest['type'],
   note?: string
-): TableServiceRequest {
+): Promise<TableServiceRequest> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: sessRow, error: sessErr } = await sb
+      .from('qr_sessions')
+      .select('data')
+      .eq('id', sessionId)
+      .maybeSingle();
+    assertNoSupabaseError(sessErr, 'createServerTableRequest read session');
+
+    const session = sessRow?.data as TableSession | undefined;
+    const fallback = parseSessionIdFallback(sessionId);
+    const slug = session?.restaurantSlug ?? fallback.slug;
+    const tableCode = session?.tableCode ?? fallback.tableCode;
+
+    if (type === 'bill' && session) {
+      session.billRequested = true;
+      await sb
+        .from('qr_sessions')
+        .update({ data: session, updated_at: new Date().toISOString() })
+        .eq('id', sessionId);
+    }
+
+    const req: TableServiceRequest = {
+      id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      sessionId,
+      restaurantSlug: slug,
+      tableCode,
+      type,
+      note,
+      createdAtIso: new Date().toISOString(),
+      resolved: false,
+    };
+
+    const { error: insErr } = await sb.from('qr_table_requests').insert({
+      id: req.id,
+      session_id: sessionId,
+      restaurant_slug: slug,
+      table_code: tableCode,
+      created_at: req.createdAtIso,
+      data: req,
+      updated_at: new Date().toISOString(),
+    });
+    assertNoSupabaseError(insErr, 'createServerTableRequest insert');
+
+    broadcast({ type: 'requests', restaurantSlug: slug, sessionId });
+    return req;
+  }
+
   const store = getStore();
   const session = store.sessions.get(sessionId);
-  const slug = session?.restaurantSlug ?? 'tamarind-and-copper';
-  const tableCode = session?.tableCode ?? 'T-04';
+  const fallback = parseSessionIdFallback(sessionId);
+  const slug = session?.restaurantSlug ?? fallback.slug;
+  const tableCode = session?.tableCode ?? fallback.tableCode;
 
   if (type === 'bill' && session) {
     session.billRequested = true;
@@ -667,15 +1153,52 @@ export function createServerTableRequest(
   return req;
 }
 
-export function getServerTableRequests(slug: string): TableServiceRequest[] {
+export async function getServerTableRequests(
+  slug: string
+): Promise<TableServiceRequest[]> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from('qr_table_requests')
+      .select('data')
+      .eq('restaurant_slug', slug)
+      .order('created_at', { ascending: false });
+    assertNoSupabaseError(error, 'getServerTableRequests');
+    return (data ?? []).map((row) => row.data as TableServiceRequest);
+  }
+
   const store = getStore();
   return [...(store.requestsByRestaurant.get(slug) ?? [])];
 }
 
-export function resolveServerTableRequest(
+export async function resolveServerTableRequest(
   slug: string,
   requestId: string
-): TableServiceRequest {
+): Promise<TableServiceRequest> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data: row, error } = await sb
+      .from('qr_table_requests')
+      .select('data')
+      .eq('id', requestId)
+      .eq('restaurant_slug', slug)
+      .maybeSingle();
+    assertNoSupabaseError(error, 'resolveServerTableRequest read');
+    if (!row) throw new Error('Service request not found.');
+
+    const target = row.data as TableServiceRequest;
+    target.resolved = true;
+
+    const { error: upErr } = await sb
+      .from('qr_table_requests')
+      .update({ data: target, updated_at: new Date().toISOString() })
+      .eq('id', requestId);
+    assertNoSupabaseError(upErr, 'resolveServerTableRequest update');
+
+    broadcast({ type: 'requests', restaurantSlug: slug, sessionId: target.sessionId });
+    return { ...target };
+  }
+
   const store = getStore();
   const list = store.requestsByRestaurant.get(slug) ?? [];
   const target = list.find((r) => r.id === requestId);

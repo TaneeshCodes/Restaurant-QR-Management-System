@@ -30,7 +30,7 @@ export async function PATCH(
   }
 
   try {
-    const updated = updateServerOrderStatus(
+    const updated = await updateServerOrderStatus(
       orderId,
       body.status,
       body.statusNote

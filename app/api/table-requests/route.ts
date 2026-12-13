@@ -18,6 +18,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const created = createServerTableRequest(body.sessionId, body.type, body.note);
+  const created = await createServerTableRequest(body.sessionId, body.type, body.note);
   return NextResponse.json(created, { status: 201 });
 }

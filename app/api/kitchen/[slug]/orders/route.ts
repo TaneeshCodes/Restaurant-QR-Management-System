@@ -12,11 +12,17 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
+  const [orders, requests, menu, tables] = await Promise.all([
+    getServerKitchenOrders(slug),
+    getServerTableRequests(slug),
+    getServerMenu(slug),
+    getServerTablesOverview(slug),
+  ]);
   return NextResponse.json({
     restaurant: getServerRestaurant(slug),
-    orders: getServerKitchenOrders(slug),
-    requests: getServerTableRequests(slug),
-    menu: getServerMenu(slug),
-    tables: getServerTablesOverview(slug),
+    orders,
+    requests,
+    menu,
+    tables,
   });
 }

@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (!sessionId) {
     return NextResponse.json({ error: 'sessionId is required' }, { status: 400 });
   }
-  return NextResponse.json({ orders: getServerOrdersBySession(sessionId) });
+  return NextResponse.json({ orders: await getServerOrdersBySession(sessionId) });
 }
 
 export async function POST(req: Request) {
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const order = placeServerOrder(body.sessionId, body.items);
+    const order = await placeServerOrder(body.sessionId, body.items);
     return NextResponse.json(order, { status: 201 });
   } catch (err) {
     return NextResponse.json(

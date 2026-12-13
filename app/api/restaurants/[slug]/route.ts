@@ -7,5 +7,5 @@ export async function GET(
 ) {
   const { slug } = await context.params;
   const restaurant = getServerRestaurant(slug);
-  return NextResponse.json({ restaurant, menu: getServerMenu(slug) });
+  return NextResponse.json({ restaurant, menu: await getServerMenu(slug) });
 }

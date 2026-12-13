@@ -7,7 +7,7 @@ export async function PATCH(
 ) {
   const { slug, requestId } = await context.params;
   try {
-    const updated = resolveServerTableRequest(slug, requestId);
+    const updated = await resolveServerTableRequest(slug, requestId);
     return NextResponse.json(updated);
   } catch (err) {
     return NextResponse.json(

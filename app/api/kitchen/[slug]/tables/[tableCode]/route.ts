@@ -17,6 +17,6 @@ export async function PATCH(
     );
   }
 
-  const tables = setServerTableLifecycle(slug, tableCode, body.state);
+  const tables = await setServerTableLifecycle(slug, tableCode, body.state);
   return NextResponse.json({ tables });
 }

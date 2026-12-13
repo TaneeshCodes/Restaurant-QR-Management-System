@@ -10,7 +10,7 @@ export async function GET(
   context: { params: Promise<{ slug: string; tableCode: string }> }
 ) {
   const { slug, tableCode } = await context.params;
-  return NextResponse.json(getServerTableState(slug, tableCode));
+  return NextResponse.json(await getServerTableState(slug, tableCode));
 }
 
 export async function POST(
@@ -19,7 +19,7 @@ export async function POST(
 ) {
   const { slug, tableCode } = await context.params;
   const body = (await req.json().catch(() => ({}))) as { proofs?: Proof[] };
-  const session = createOrJoinServerSession(
+  const session = await createOrJoinServerSession(
     slug,
     tableCode,
     Array.isArray(body.proofs) ? body.proofs : []

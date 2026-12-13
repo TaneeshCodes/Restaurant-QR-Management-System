@@ -24,7 +24,7 @@ export async function PATCH(
   }
 
   try {
-    const menu = updateServerMenuItem(slug, itemId, {
+    const menu = await updateServerMenuItem(slug, itemId, {
       ...(typeof body.isSoldOut === 'boolean'
         ? { isSoldOut: body.isSoldOut }
         : {}),
