@@ -137,7 +137,7 @@ export async function GET(req: Request) {
               polling = false;
             }
           })();
-        }, 1500);
+        }, 2500);
       }
 
       heartbeat = setInterval(() => {

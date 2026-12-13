@@ -26,6 +26,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { VegMark } from '@/components/VegMark';
+import type { KitchenDashboardPayload } from '@/lib/api';
 import { kitchenApiClient } from '@/lib/api';
 import { formatPaise } from '@/lib/format';
 import type {
@@ -39,6 +40,7 @@ import { TableQrCodesView } from './TableQrCodesView';
 
 interface KitchenBoardProps {
   restaurantSlug: string;
+  initialData?: KitchenDashboardPayload;
 }
 
 type KitchenFilter = 'active' | 'new' | 'preparing' | 'served';
@@ -90,7 +92,7 @@ const STATUS_BADGE: Record<
   },
 };
 
-export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
+export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps) {
   const systemPrefersDark = useSyncExternalStore(
     subscribeToColorScheme,
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -101,11 +103,21 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
   );
   const isDark = themeOverride ? themeOverride === 'dark' : systemPrefersDark;
 
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
-  const [orders, setOrders] = useState<KitchenOrderView[]>([]);
-  const [requests, setRequests] = useState<TableServiceRequest[]>([]);
-  const [menu, setMenu] = useState<MenuData | null>(null);
-  const [tables, setTables] = useState<KitchenTableOverview[]>([]);
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(
+    () => initialData?.restaurant ?? null
+  );
+  const [orders, setOrders] = useState<KitchenOrderView[]>(
+    () => initialData?.orders ?? []
+  );
+  const [requests, setRequests] = useState<TableServiceRequest[]>(
+    () => initialData?.requests ?? []
+  );
+  const [menu, setMenu] = useState<MenuData | null>(
+    () => initialData?.menu ?? null
+  );
+  const [tables, setTables] = useState<KitchenTableOverview[]>(
+    () => initialData?.tables ?? []
+  );
   const [activeTab, setActiveTab] = useState<'orders' | 'revenue' | 'menu' | 'qr'>(
     'orders'
   );
@@ -113,7 +125,7 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
   const [isAddDishOpen, setIsAddDishOpen] = useState(false);
   const [filter, setFilter] = useState<KitchenFilter>('active');
   const [isLive, setIsLive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !initialData);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [resolvingReqId, setResolvingReqId] = useState<string | null>(null);
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
@@ -154,11 +166,12 @@ export function KitchenBoard({ restaurantSlug }: KitchenBoardProps) {
   }, [restaurantSlug]);
 
   useEffect(() => {
+    if (initialData) return;
     const timer = setTimeout(() => {
       void loadInitial();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadInitial]);
+  }, [initialData, loadInitial]);
 
   useEffect(() => {
     const unsubscribe = kitchenApiClient.subscribeToKitchen(

@@ -266,9 +266,8 @@ h3 {
 }
 
 .kitchen-glass header,
-.kitchen-glass main section,
-.kitchen-glass main article {
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+.kitchen-glass main > * {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--shadow-sm);
 }

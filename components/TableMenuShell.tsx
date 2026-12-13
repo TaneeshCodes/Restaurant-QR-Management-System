@@ -14,9 +14,14 @@ import { formatPaise } from '@/lib/format';
 import { useMenuStore } from '@/lib/store/useMenuStore';
 import type {
   CartItem,
+  MenuData,
   MenuItem,
+  Order,
   PlaceOrderItemPayload,
   Proof,
+  Restaurant,
+  TableSession,
+  TableStateResponse,
 } from '@/types';
 import { CartSheet } from './CartSheet';
 import { EmptyFilterState, ErrorState } from './EmptyErrorStates';
@@ -32,10 +37,19 @@ import { OtpModal } from './OtpModal';
 import { TableBillView } from './TableBillView';
 import { TableStatusBanner } from './TableStatusBanner';
 
+export interface TableInitialData {
+  restaurant: Restaurant;
+  menu: MenuData;
+  tableState: TableStateResponse;
+  session: TableSession;
+  orders: Order[];
+}
+
 interface TableMenuShellProps {
   restaurantSlug: string;
   tableCode: string;
   nfcToken?: string;
+  initialData?: TableInitialData;
 }
 
 function subscribeToColorScheme(callback: () => void) {
@@ -48,18 +62,19 @@ export function TableMenuShell({
   restaurantSlug,
   tableCode,
   nfcToken,
+  initialData,
 }: TableMenuShellProps) {
   const tableKey = `${restaurantSlug}::${tableCode.toUpperCase()}`;
 
   const {
     cartByTable,
-    restaurant,
-    menu,
-    tableState,
-    session,
-    orders,
+    restaurant: storeRestaurant,
+    menu: storeMenu,
+    tableState: storeTableState,
+    session: storeSession,
+    orders: storeOrders,
     activeScreen,
-    isLoading,
+    isLoading: storeIsLoading,
     error,
     addCartItem,
     updateCartQuantity,
@@ -78,6 +93,13 @@ export function TableMenuShell({
     setLoading,
     setError,
   } = useMenuStore();
+
+  const restaurant = storeRestaurant ?? initialData?.restaurant ?? null;
+  const menu = storeMenu ?? initialData?.menu ?? null;
+  const tableState = storeTableState ?? initialData?.tableState ?? null;
+  const session = storeSession ?? initialData?.session ?? null;
+  const orders = storeSession ? storeOrders : (initialData?.orders ?? storeOrders);
+  const isLoading = initialData ? false : storeIsLoading;
 
   const cartItems = useMemo(
     () => cartByTable[tableKey] ?? [],
@@ -164,7 +186,14 @@ export function TableMenuShell({
     });
   }, [fetchAndHydrate, setLoading, setError]);
 
+  const hydratedRef = useRef(false);
+
   useEffect(() => {
+    if (initialData && !hydratedRef.current) {
+      hydratedRef.current = true;
+      setInitialData(initialData);
+      return;
+    }
     let active = true;
     const run = async () => {
       try {
@@ -182,7 +211,7 @@ export function TableMenuShell({
       active = false;
       clearTimeout(timer);
     };
-  }, [fetchAndHydrate, setError]);
+  }, [initialData, setInitialData, fetchAndHydrate, setError]);
 
   // Subscribe to live order, menu availability, and table state updates
   useEffect(() => {

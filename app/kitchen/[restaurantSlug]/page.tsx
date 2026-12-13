@@ -1,5 +1,12 @@
 import { Suspense } from 'react';
 import { KitchenBoard } from '@/components/kitchen/KitchenBoard';
+import {
+  getServerKitchenOrders,
+  getServerMenu,
+  getServerRestaurant,
+  getServerTableRequests,
+  getServerTablesOverview,
+} from '@/lib/server/store';
 
 interface KitchenPageProps {
   params: Promise<{
@@ -9,7 +16,26 @@ interface KitchenPageProps {
 
 async function KitchenRouteContent({ params }: KitchenPageProps) {
   const { restaurantSlug } = await params;
-  return <KitchenBoard restaurantSlug={restaurantSlug} />;
+  const restaurant = getServerRestaurant(restaurantSlug);
+  const [orders, requests, menu, tables] = await Promise.all([
+    getServerKitchenOrders(restaurantSlug),
+    getServerTableRequests(restaurantSlug),
+    getServerMenu(restaurantSlug),
+    getServerTablesOverview(restaurantSlug),
+  ]);
+
+  return (
+    <KitchenBoard
+      restaurantSlug={restaurantSlug}
+      initialData={{
+        restaurant,
+        orders,
+        requests,
+        menu,
+        tables,
+      }}
+    />
+  );
 }
 
 export default function KitchenPage(props: KitchenPageProps) {
