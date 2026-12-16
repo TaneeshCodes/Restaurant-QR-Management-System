@@ -492,19 +492,19 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
         className="sticky top-0 z-30 border-b bg-[var(--bg-card)] print:hidden"
         style={{ borderColor: 'var(--hairline)' }}
       >
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#2563EB] text-white shadow-sm">
-                <ChefHat className="h-5 w-5" strokeWidth={1.9} />
+        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-3 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#2563EB] text-white shadow-sm sm:h-10 sm:w-10">
+                <ChefHat className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.9} />
               </span>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-display truncate text-[18px] font-semibold leading-[1.2] text-[var(--text-primary)] sm:text-[20px]">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h1 className="font-display truncate text-[16px] font-semibold leading-[1.2] text-[var(--text-primary)] sm:text-[20px]">
                     {restaurant?.name ?? 'Kitchen Display'}
                   </h1>
                   <span
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] sm:px-2.5 ${
                       isLive
                         ? isDark
                           ? 'border-emerald-500/40 bg-emerald-950/70 text-emerald-400'
@@ -519,33 +519,70 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
                           : 'bg-amber-400'
                       }`}
                     />
-                    <span>
+                    <span className="sm:hidden">{isLive ? 'LIVE' : 'SYNC'}</span>
+                    <span className="hidden sm:inline">
                       {isLive ? 'LIVE · SYNCED TO CUSTOMERS' : 'SYNCING'}
                     </span>
                   </span>
                 </div>
-                <p className="truncate text-[12px] text-[var(--text-muted)]">
+                <p className="truncate text-[11px] text-[var(--text-muted)] sm:text-[12px]">
                   Kitchen Order &amp; Table Service Board
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:hidden"
-              style={{ borderColor: 'var(--hairline)' }}
-            >
-              {isDark ? (
-                <Sun className="h-4 w-4" strokeWidth={1.5} />
-              ) : (
-                <Moon className="h-4 w-4" strokeWidth={1.5} />
-              )}
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+              <button
+                type="button"
+                onClick={() => void openLocationModal()}
+                aria-label="Set restaurant location fence"
+                title="Set restaurant location fence"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPasscodeError(null);
+                  setPasscodeSuccess(false);
+                  setPasscodeModalOpen(true);
+                }}
+                aria-label="Change kitchen passcode"
+                title="Change kitchen passcode"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <KeyRound className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleLockKitchen()}
+                aria-label="Lock kitchen display"
+                title="Lock kitchen display"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <Lock className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                {isDark ? (
+                  <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 lg:w-auto">
             <div
               className="grid w-full grid-cols-4 gap-1 rounded-[14px] border bg-[var(--bg-page)] p-1 sm:flex sm:w-auto sm:items-center sm:gap-1"
               style={{ borderColor: 'var(--hairline)' }}
@@ -553,7 +590,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors ${
+                className={`inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-[10px] border px-1.5 py-1.5 text-[11px] font-medium transition-colors sm:h-10 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-[13px] ${
                   activeTab === 'orders'
                     ? isDark
                       ? 'border-emerald-400/80 bg-emerald-950/40 text-white'
@@ -572,7 +609,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               <button
                 type="button"
                 onClick={() => setActiveTab('revenue')}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors ${
+                className={`inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-[10px] border px-1.5 py-1.5 text-[11px] font-medium transition-colors sm:h-10 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-[13px] ${
                   activeTab === 'revenue'
                     ? isDark
                       ? 'border-emerald-400/80 bg-emerald-950/40 text-white'
@@ -591,7 +628,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               <button
                 type="button"
                 onClick={() => setActiveTab('menu')}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors ${
+                className={`inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-[10px] border px-1.5 py-1.5 text-[11px] font-medium transition-colors sm:h-10 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-[13px] ${
                   activeTab === 'menu'
                     ? isDark
                       ? 'border-emerald-400/80 bg-emerald-950/40 text-white'
@@ -613,7 +650,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               <button
                 type="button"
                 onClick={() => setActiveTab('qr')}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors ${
+                className={`inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-[10px] border px-1.5 py-1.5 text-[11px] font-medium transition-colors sm:h-10 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-[13px] ${
                   activeTab === 'qr'
                     ? isDark
                       ? 'border-emerald-400/80 bg-emerald-950/40 text-white'
@@ -631,53 +668,55 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:inline-flex"
-              style={{ borderColor: 'var(--hairline)' }}
-            >
-              {isDark ? (
-                <Sun className="h-4 w-4" strokeWidth={1.5} />
-              ) : (
-                <Moon className="h-4 w-4" strokeWidth={1.5} />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => void openLocationModal()}
-              aria-label="Set restaurant location fence"
-              title="Set restaurant location fence"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              style={{ borderColor: 'var(--hairline)' }}
-            >
-              <MapPin className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPasscodeError(null);
-                setPasscodeSuccess(false);
-                setPasscodeModalOpen(true);
-              }}
-              aria-label="Change kitchen passcode"
-              title="Change kitchen passcode"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              style={{ borderColor: 'var(--hairline)' }}
-            >
-              <KeyRound className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleLockKitchen()}
-              aria-label="Lock kitchen display"
-              title="Lock kitchen display"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              style={{ borderColor: 'var(--hairline)' }}
-            >
-              <Lock className="h-4 w-4" strokeWidth={1.5} />
-            </button>
+            <div className="hidden items-center gap-1.5 lg:flex">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                {isDark ? (
+                  <Sun className="h-4 w-4" strokeWidth={1.5} />
+                ) : (
+                  <Moon className="h-4 w-4" strokeWidth={1.5} />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void openLocationModal()}
+                aria-label="Set restaurant location fence"
+                title="Set restaurant location fence"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <MapPin className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPasscodeError(null);
+                  setPasscodeSuccess(false);
+                  setPasscodeModalOpen(true);
+                }}
+                aria-label="Change kitchen passcode"
+                title="Change kitchen passcode"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <KeyRound className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleLockKitchen()}
+                aria-label="Lock kitchen display"
+                title="Lock kitchen display"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                style={{ borderColor: 'var(--hairline)' }}
+              >
+                <Lock className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
           </div>
         </div>
 
