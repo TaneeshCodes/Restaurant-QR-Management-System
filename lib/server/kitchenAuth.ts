@@ -167,3 +167,147 @@ export async function isKitchenAuthorized(): Promise<boolean> {
   const token = cookieStore.get(KITCHEN_COOKIE_NAME)?.value;
   return verifyKitchenSessionToken(token);
 }
+
+export interface RestaurantLocationConfig {
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  source: 'db' | 'env';
+}
+
+const LOCATION_SETTINGS_ID = 'location';
+const LOCAL_LOCATION_FILE = path.join(process.cwd(), '.qr-menu-location.json');
+
+export async function getRestaurantLocationConfig(): Promise<RestaurantLocationConfig | null> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from('qr_kitchen_settings')
+      .select('passcode_hash')
+      .eq('id', LOCATION_SETTINGS_ID)
+      .maybeSingle();
+    if (!error && typeof data?.passcode_hash === 'string') {
+      try {
+        const parsed = JSON.parse(data.passcode_hash) as {
+          lat?: number;
+          lng?: number;
+          radiusMeters?: number;
+        };
+        if (
+          typeof parsed.lat === 'number' &&
+          typeof parsed.lng === 'number' &&
+          Number.isFinite(parsed.lat) &&
+          Number.isFinite(parsed.lng)
+        ) {
+          return {
+            lat: parsed.lat,
+            lng: parsed.lng,
+            radiusMeters:
+              typeof parsed.radiusMeters === 'number' &&
+              parsed.radiusMeters >= 20
+                ? parsed.radiusMeters
+                : 150,
+            source: 'db',
+          };
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+  } else {
+    try {
+      if (fs.existsSync(LOCAL_LOCATION_FILE)) {
+        const raw = fs.readFileSync(LOCAL_LOCATION_FILE, 'utf8');
+        const parsed = JSON.parse(raw) as {
+          lat?: number;
+          lng?: number;
+          radiusMeters?: number;
+        };
+        if (
+          typeof parsed.lat === 'number' &&
+          typeof parsed.lng === 'number' &&
+          Number.isFinite(parsed.lat) &&
+          Number.isFinite(parsed.lng)
+        ) {
+          return {
+            lat: parsed.lat,
+            lng: parsed.lng,
+            radiusMeters:
+              typeof parsed.radiusMeters === 'number' &&
+              parsed.radiusMeters >= 20
+                ? parsed.radiusMeters
+                : 150,
+            source: 'db',
+          };
+        }
+      }
+    } catch {
+      // Ignore read errors
+    }
+  }
+
+  const envLat = Number(process.env.RESTAURANT_LAT);
+  const envLng = Number(process.env.RESTAURANT_LNG);
+  if (Number.isFinite(envLat) && Number.isFinite(envLng)) {
+    return {
+      lat: envLat,
+      lng: envLng,
+      radiusMeters: Number(process.env.RESTAURANT_RADIUS_METERS) || 150,
+      source: 'env',
+    };
+  }
+
+  return null;
+}
+
+export async function saveRestaurantLocationConfig(
+  lat: number,
+  lng: number,
+  radiusMeters: number
+): Promise<RestaurantLocationConfig> {
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    throw new Error('Latitude must be between -90 and 90.');
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new Error('Longitude must be between -180 and 180.');
+  }
+  const radius = Math.round(radiusMeters);
+  if (!Number.isFinite(radius) || radius < 20 || radius > 5000) {
+    throw new Error('Radius must be between 20 and 5000 meters.');
+  }
+
+  const payload = JSON.stringify({ lat, lng, radiusMeters: radius });
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { error } = await sb.from('qr_kitchen_settings').upsert(
+      {
+        id: LOCATION_SETTINGS_ID,
+        passcode_hash: payload,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (error) {
+      throw new Error(`Unable to save location: ${error.message}`);
+    }
+  } else {
+    fs.writeFileSync(LOCAL_LOCATION_FILE, payload, 'utf8');
+  }
+
+  return { lat, lng, radiusMeters: radius, source: 'db' };
+}
+
+export async function clearRestaurantLocationConfig(): Promise<void> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    await sb.from('qr_kitchen_settings').delete().eq('id', LOCATION_SETTINGS_ID);
+    return;
+  }
+  try {
+    if (fs.existsSync(LOCAL_LOCATION_FILE)) {
+      fs.unlinkSync(LOCAL_LOCATION_FILE);
+    }
+  } catch {
+    // Ignore unlink errors
+  }
+}

@@ -12,6 +12,7 @@ import type {
   TableSession,
   TableStateResponse,
 } from '@/types';
+import { getRestaurantLocationConfig } from './kitchenAuth';
 import { getSupabaseAdmin } from './supabase';
 
 export interface TableServiceRequest {
@@ -868,15 +869,14 @@ export async function placeServerOrder(
   const isLargeOrder = subtotalPaise > 350000 || totalQuantity > 10;
 
   let geoFlagReason: string | undefined;
-  const restLat = Number(process.env.RESTAURANT_LAT);
-  const restLng = Number(process.env.RESTAURANT_LNG);
-  const maxRadius = Number(process.env.RESTAURANT_RADIUS_METERS) || 150;
-  if (Number.isFinite(restLat) && Number.isFinite(restLng)) {
+  const locConfig = await getRestaurantLocationConfig();
+  if (locConfig) {
     if (!location) {
       geoFlagReason =
         'Location permission unavailable — waiting for staff confirmation.';
     } else if (
-      haversineMeters(restLat, restLng, location.lat, location.lng) > maxRadius
+      haversineMeters(locConfig.lat, locConfig.lng, location.lat, location.lng) >
+      locConfig.radiusMeters
     ) {
       geoFlagReason =
         'Order placed outside restaurant range — waiting for staff confirmation.';

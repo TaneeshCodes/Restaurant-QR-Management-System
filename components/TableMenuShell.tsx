@@ -33,7 +33,6 @@ import { MenuItemCard } from './MenuItemCard';
 import { MenuSkeleton } from './MenuSkeleton';
 import { OrderConfirmationOverlay } from './OrderConfirmationOverlay';
 import { OrderTrackingView } from './OrderTrackingView';
-import { OtpModal } from './OtpModal';
 import { TableBillView } from './TableBillView';
 import { TableStatusBanner } from './TableStatusBanner';
 
@@ -85,7 +84,6 @@ export function TableMenuShell({
     setSession,
     setMenu,
     setTableLifecycle,
-    setPhoneVerified,
     setOrders,
     addOrder,
     setActiveScreen,
@@ -119,7 +117,6 @@ export function TableMenuShell({
   const [customisingItem, setCustomisingItem] = useState<MenuItem | null>(null);
   const [editingCartItem, setEditingCartItem] = useState<CartItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [otpOpen, setOtpOpen] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<import('@/types').Order | null>(
@@ -463,11 +460,7 @@ export function TableMenuShell({
 
   const handlePlaceOrderClick = () => {
     if (!session || session.state === 'CLOSED') return;
-    if (!session.phoneVerified) {
-      setOtpOpen(true);
-      return;
-    }
-    submitOrderToServer();
+    void submitOrderToServer();
   };
 
   const handleCallWaiter = async () => {
@@ -825,17 +818,6 @@ export function TableMenuShell({
         }}
         onAddSuggestion={handleQuickAdd}
         onPlaceOrder={handlePlaceOrderClick}
-      />
-
-      {/* Phone OTP Verification Modal */}
-      <OtpModal
-        open={otpOpen}
-        onClose={() => setOtpOpen(false)}
-        onVerified={(maskedPhone) => {
-          setPhoneVerified(maskedPhone);
-          setOtpOpen(false);
-          submitOrderToServer();
-        }}
       />
 
       {/* Order Placed Confirmation Animation */}

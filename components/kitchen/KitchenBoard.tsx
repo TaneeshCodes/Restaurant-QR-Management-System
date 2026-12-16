@@ -12,6 +12,7 @@ import {
   Flame,
   KeyRound,
   Lock,
+  MapPin,
   Moon,
   Plus,
   QrCode,
@@ -141,6 +142,14 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [passcodeSuccess, setPasscodeSuccess] = useState(false);
   const [savingPasscode, setSavingPasscode] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [locLat, setLocLat] = useState('');
+  const [locLng, setLocLng] = useState('');
+  const [locRadius, setLocRadius] = useState('150');
+  const [locError, setLocError] = useState<string | null>(null);
+  const [locSuccess, setLocSuccess] = useState<string | null>(null);
+  const [savingLoc, setSavingLoc] = useState(false);
+  const [detectingLoc, setDetectingLoc] = useState(false);
 
   const applyTheme = (mode: 'dark' | 'light') => {
     const root = document.documentElement;
@@ -206,6 +215,93 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
       setPasscodeError('Network error while updating passcode.');
     } finally {
       setSavingPasscode(false);
+    }
+  };
+
+  const openLocationModal = async () => {
+    setLocError(null);
+    setLocSuccess(null);
+    setLocationModalOpen(true);
+    try {
+      const res = await fetch('/api/kitchen/location');
+      if (res.ok) {
+        const data = (await res.json()) as {
+          config?: { lat: number; lng: number; radiusMeters: number } | null;
+        };
+        if (data.config) {
+          setLocLat(String(data.config.lat));
+          setLocLng(String(data.config.lng));
+          setLocRadius(String(data.config.radiusMeters));
+        }
+      }
+    } catch {
+      // Ignore prefill errors
+    }
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocError('Geolocation is not supported on this browser.');
+      return;
+    }
+    setDetectingLoc(true);
+    setLocError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocLat(pos.coords.latitude.toFixed(6));
+        setLocLng(pos.coords.longitude.toFixed(6));
+        setDetectingLoc(false);
+      },
+      () => {
+        setLocError('Location permission denied. You can enter coordinates manually.');
+        setDetectingLoc(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleSaveLocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingLoc) return;
+    setSavingLoc(true);
+    setLocError(null);
+    setLocSuccess(null);
+    try {
+      const res = await fetch('/api/kitchen/location', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lat: Number(locLat),
+          lng: Number(locLng),
+          radiusMeters: Number(locRadius || 150),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setLocError(data.error ?? 'Unable to save location.');
+        return;
+      }
+      setLocSuccess('Restaurant location fence saved!');
+    } catch {
+      setLocError('Network error while saving location.');
+    } finally {
+      setSavingLoc(false);
+    }
+  };
+
+  const handleClearLocation = async () => {
+    setSavingLoc(true);
+    setLocError(null);
+    setLocSuccess(null);
+    try {
+      await fetch('/api/kitchen/location', { method: 'DELETE' });
+      setLocLat('');
+      setLocLng('');
+      setLocSuccess('Location fence disabled.');
+    } catch {
+      setLocError('Unable to disable location fence.');
+    } finally {
+      setSavingLoc(false);
     }
   };
 
@@ -547,6 +643,16 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               ) : (
                 <Moon className="h-4 w-4" strokeWidth={1.5} />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void openLocationModal()}
+              aria-label="Set restaurant location fence"
+              title="Set restaurant location fence"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              style={{ borderColor: 'var(--hairline)' }}
+            >
+              <MapPin className="h-4 w-4" strokeWidth={1.5} />
             </button>
             <button
               type="button"
@@ -980,6 +1086,136 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
           </>
         )}
       </main>
+
+      {locationModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Restaurant location fence"
+        >
+          <div
+            className="w-full max-w-sm rounded-[18px] border bg-[var(--bg-card)] p-5"
+            style={{
+              borderColor: 'var(--hairline)',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-[18px] font-semibold text-[var(--text-primary)]">
+                Restaurant Location Fence
+              </h2>
+              <button
+                type="button"
+                onClick={() => setLocationModalOpen(false)}
+                className="rounded-lg px-2 py-1 text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                Close
+              </button>
+            </div>
+            <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+              Orders placed outside this radius are auto-flagged for staff
+              confirmation. No paid API required.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleUseCurrentLocation}
+              disabled={detectingLoc}
+              className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border bg-[var(--bg-raised)] text-[13px] font-semibold text-[var(--text-primary)] hover:opacity-90 disabled:opacity-50"
+              style={{ borderColor: 'var(--hairline)' }}
+            >
+              <MapPin className="h-4 w-4 text-emerald-400" />
+              <span>
+                {detectingLoc
+                  ? 'Detecting location...'
+                  : 'Use my current location'}
+              </span>
+            </button>
+
+            <form onSubmit={handleSaveLocation} className="mt-3.5 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                    Latitude
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={locLat}
+                    onChange={(e) => setLocLat(e.target.value)}
+                    placeholder="19.076090"
+                    required
+                    className="h-10 w-full rounded-[10px] border bg-[var(--bg-page)] px-3 font-mono text-[13px] text-[var(--text-primary)] focus:outline-none"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                    Longitude
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={locLng}
+                    onChange={(e) => setLocLng(e.target.value)}
+                    placeholder="72.877426"
+                    required
+                    className="h-10 w-full rounded-[10px] border bg-[var(--bg-page)] px-3 font-mono text-[13px] text-[var(--text-primary)] focus:outline-none"
+                    style={{ borderColor: 'var(--hairline)' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Allowed Radius (meters)
+                </label>
+                <input
+                  type="number"
+                  min={20}
+                  max={5000}
+                  value={locRadius}
+                  onChange={(e) => setLocRadius(e.target.value)}
+                  required
+                  className="h-10 w-full rounded-[10px] border bg-[var(--bg-page)] px-3 font-mono text-[13px] text-[var(--text-primary)] focus:outline-none"
+                  style={{ borderColor: 'var(--hairline)' }}
+                />
+              </div>
+
+              {locError && (
+                <p className="text-[12px] font-medium text-red-400">
+                  {locError}
+                </p>
+              )}
+              {locSuccess && (
+                <p className="text-[12px] font-medium text-emerald-400">
+                  {locSuccess}
+                </p>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={savingLoc}
+                  className="flex h-10 flex-1 items-center justify-center rounded-[10px] bg-[#2563EB] text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {savingLoc ? 'Saving...' : 'Save Location'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleClearLocation()}
+                  disabled={savingLoc}
+                  className="flex h-10 items-center justify-center rounded-[10px] border bg-[var(--bg-page)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                  style={{ borderColor: 'var(--hairline)' }}
+                >
+                  Disable
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {passcodeModalOpen && (
         <div
