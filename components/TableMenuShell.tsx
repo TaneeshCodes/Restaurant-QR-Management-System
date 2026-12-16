@@ -414,6 +414,23 @@ export function TableMenuShell({
     [cartItems, tableKey, updateCartQuantity]
   );
 
+  const getOptionalLocation = (): Promise<{ lat: number; lng: number } | undefined> =>
+    new Promise((resolve) => {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        resolve(undefined);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          }),
+        () => resolve(undefined),
+        { enableHighAccuracy: false, timeout: 3500, maximumAge: 60000 }
+      );
+    });
+
   const submitOrderToServer = async () => {
     if (!session) return;
     setOrderError(null);
@@ -427,7 +444,12 @@ export function TableMenuShell({
         quantity: c.quantity,
         specialInstructions: c.specialInstructions,
       }));
-      const placed = await apiClient.placeOrder(session.sessionId, payload);
+      const location = await getOptionalLocation();
+      const placed = await apiClient.placeOrder(
+        session.sessionId,
+        payload,
+        location
+      );
       addOrder(placed);
       clearCart(tableKey);
       setCartOpen(false);

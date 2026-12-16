@@ -10,6 +10,8 @@ import {
   Clock,
   Droplets,
   Flame,
+  KeyRound,
+  Lock,
   Moon,
   Plus,
   QrCode,
@@ -132,6 +134,13 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
   const [updatingTableCode, setUpdatingTableCode] = useState<string | null>(
     null
   );
+  const [passcodeModalOpen, setPasscodeModalOpen] = useState(false);
+  const [currentPasscode, setCurrentPasscode] = useState('');
+  const [newPasscode, setNewPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [passcodeError, setPasscodeError] = useState<string | null>(null);
+  const [passcodeSuccess, setPasscodeSuccess] = useState(false);
+  const [savingPasscode, setSavingPasscode] = useState(false);
 
   const applyTheme = (mode: 'dark' | 'light') => {
     const root = document.documentElement;
@@ -148,6 +157,56 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
 
   const toggleTheme = () => {
     applyTheme(isDark ? 'light' : 'dark');
+  };
+
+  const handleLockKitchen = async () => {
+    await fetch('/api/kitchen/auth', { method: 'DELETE' }).catch(() => {});
+    window.location.reload();
+  };
+
+  const handleChangePasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingPasscode) return;
+    setPasscodeError(null);
+    setPasscodeSuccess(false);
+
+    if (newPasscode.trim().length < 4) {
+      setPasscodeError('New passcode must be at least 4 characters.');
+      return;
+    }
+    if (newPasscode.trim() !== confirmPasscode.trim()) {
+      setPasscodeError('New passcodes do not match.');
+      return;
+    }
+
+    setSavingPasscode(true);
+    try {
+      const res = await fetch('/api/kitchen/auth', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPasscode,
+          newPasscode: newPasscode.trim(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setPasscodeError(data.error ?? 'Unable to update passcode.');
+        return;
+      }
+      setPasscodeSuccess(true);
+      setCurrentPasscode('');
+      setNewPasscode('');
+      setConfirmPasscode('');
+      setTimeout(() => {
+        setPasscodeModalOpen(false);
+        setPasscodeSuccess(false);
+      }, 1000);
+    } catch {
+      setPasscodeError('Network error while updating passcode.');
+    } finally {
+      setSavingPasscode(false);
+    }
   };
 
   const loadInitial = useCallback(async () => {
@@ -488,6 +547,30 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
               ) : (
                 <Moon className="h-4 w-4" strokeWidth={1.5} />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPasscodeError(null);
+                setPasscodeSuccess(false);
+                setPasscodeModalOpen(true);
+              }}
+              aria-label="Change kitchen passcode"
+              title="Change kitchen passcode"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              style={{ borderColor: 'var(--hairline)' }}
+            >
+              <KeyRound className="h-4 w-4" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLockKitchen()}
+              aria-label="Lock kitchen display"
+              title="Lock kitchen display"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              style={{ borderColor: 'var(--hairline)' }}
+            >
+              <Lock className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
         </div>
@@ -897,6 +980,105 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
           </>
         )}
       </main>
+
+      {passcodeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 backdrop-blur-sm print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Change kitchen passcode"
+        >
+          <div
+            className="w-full max-w-sm rounded-[18px] border bg-[var(--bg-card)] p-5"
+            style={{
+              borderColor: 'var(--hairline)',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-[18px] font-semibold text-[var(--text-primary)]">
+                Change Kitchen Passcode
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPasscodeModalOpen(false)}
+                className="rounded-lg px-2 py-1 text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                Close
+              </button>
+            </div>
+            <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+              Saved securely in the database—takes effect immediately on all
+              devices.
+            </p>
+
+            <form onSubmit={handleChangePasscode} className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Current Passcode
+                </label>
+                <input
+                  type="password"
+                  value={currentPasscode}
+                  onChange={(e) => setCurrentPasscode(e.target.value)}
+                  required
+                  className="h-10 w-full rounded-[10px] border bg-[var(--bg-page)] px-3 text-[13px] text-[var(--text-primary)] focus:outline-none"
+                  style={{ borderColor: 'var(--hairline)' }}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  New Passcode (min 4 characters)
+                </label>
+                <input
+                  type="password"
+                  value={newPasscode}
+                  onChange={(e) => setNewPasscode(e.target.value)}
+                  required
+                  minLength={4}
+                  className="h-10 w-full rounded-[10px] border bg-[var(--bg-page)] px-3 text-[13px] text-[var(--text-primary)] focus:outline-none"
+                  style={{ borderColor: 'var(--hairline)' }}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Confirm New Passcode
+                </label>
+                <input
+                  type="password"
+                  value={confirmPasscode}
+                  onChange={(e) => setConfirmPasscode(e.target.value)}
+                  required
+                  minLength={4}
+                  className="h-10 w-full rounded-[10px] border bg-[var(--bg-page)] px-3 text-[13px] text-[var(--text-primary)] focus:outline-none"
+                  style={{ borderColor: 'var(--hairline)' }}
+                />
+              </div>
+
+              {passcodeError && (
+                <p className="text-[12px] font-medium text-red-400">
+                  {passcodeError}
+                </p>
+              )}
+              {passcodeSuccess && (
+                <p className="text-[12px] font-medium text-emerald-400">
+                  Passcode updated!
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingPasscode}
+                className="flex h-10 w-full items-center justify-center rounded-[10px] bg-[#2563EB] text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {savingPasscode ? 'Saving...' : 'Save New Passcode'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

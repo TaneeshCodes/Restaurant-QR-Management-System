@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
 import {
   createServerMenuItem,
   type CreateMenuItemInput,
@@ -8,6 +9,9 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
+  if (!(await isKitchenAuthorized())) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { slug } = await context.params;
   const body = (await req.json().catch(() => ({}))) as Partial<CreateMenuItemInput>;
 

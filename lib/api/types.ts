@@ -18,6 +18,11 @@ export interface RequestBillResponse {
   requestedAtIso: string;
 }
 
+export interface OrderLocationPayload {
+  lat: number;
+  lng: number;
+}
+
 export interface MenuApiClient {
   getRestaurant(slug: string): Promise<Restaurant>;
   getMenu(slug: string): Promise<MenuData>;
@@ -29,7 +34,11 @@ export interface MenuApiClient {
   ): Promise<TableSession>;
   joinWithPin(sessionId: string, pin: string): Promise<TableSession>;
   verifyOtp(phone: string, code: string): Promise<VerifyOtpResponse>;
-  placeOrder(sessionId: string, items: PlaceOrderItemPayload[]): Promise<Order>;
+  placeOrder(
+    sessionId: string,
+    items: PlaceOrderItemPayload[],
+    location?: OrderLocationPayload
+  ): Promise<Order>;
   getOrders(sessionId: string): Promise<Order[]>;
   subscribeToOrderUpdates(
     sessionId: string,

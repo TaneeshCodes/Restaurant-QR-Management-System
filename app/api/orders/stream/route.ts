@@ -1,3 +1,4 @@
+import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
 import {
   getServerKitchenOrders,
   getServerMenu,
@@ -14,6 +15,11 @@ export async function GET(req: Request) {
   const sessionId = searchParams.get('sessionId');
   const restaurantSlug = searchParams.get('restaurantSlug');
   const tableCode = searchParams.get('tableCode');
+
+  // Kitchen-wide SSE stream requires kitchen authentication
+  if (!sessionId && restaurantSlug && !(await isKitchenAuthorized())) {
+    return new Response('Unauthorized', { status: 401 });
+  }
 
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;

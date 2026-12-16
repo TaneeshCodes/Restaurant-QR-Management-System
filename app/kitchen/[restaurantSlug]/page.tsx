@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import { KitchenBoard } from '@/components/kitchen/KitchenBoard';
+import { KitchenLoginGate } from '@/components/kitchen/KitchenLoginGate';
+import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
 import {
   getServerKitchenOrders,
   getServerMenu,
@@ -17,6 +19,11 @@ interface KitchenPageProps {
 async function KitchenRouteContent({ params }: KitchenPageProps) {
   const { restaurantSlug } = await params;
   const restaurant = getServerRestaurant(restaurantSlug);
+
+  if (!(await isKitchenAuthorized())) {
+    return <KitchenLoginGate restaurantName={restaurant.name} />;
+  }
+
   const [orders, requests, menu, tables] = await Promise.all([
     getServerKitchenOrders(restaurantSlug),
     getServerTableRequests(restaurantSlug),

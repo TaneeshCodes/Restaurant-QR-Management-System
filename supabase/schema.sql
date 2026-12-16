@@ -78,3 +78,19 @@ SECURITY DEFINER
 AS $$
   SELECT nextval('qr_order_seq');
 $$;
+
+-- Enable Row Level Security (server accesses tables with SUPABASE_SERVICE_ROLE_KEY)
+ALTER TABLE qr_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qr_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qr_table_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qr_menu_overrides ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qr_added_menu_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qr_table_states ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS qr_kitchen_settings (
+  id TEXT PRIMARY KEY,
+  passcode_hash TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE qr_kitchen_settings ENABLE ROW LEVEL SECURITY;

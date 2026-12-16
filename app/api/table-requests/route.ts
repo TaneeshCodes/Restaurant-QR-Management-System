@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import {
   createServerTableRequest,
   type TableServiceRequest,
@@ -16,6 +17,14 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: 'sessionId and type are required.' },
       { status: 400 }
+    );
+  }
+
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`req:${ip}:${body.sessionId}`, 6, 5 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429 }
     );
   }
 

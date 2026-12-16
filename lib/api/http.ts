@@ -13,7 +13,12 @@ import type {
   TableSession,
   TableStateResponse,
 } from '@/types';
-import type { MenuApiClient, RequestBillResponse, VerifyOtpResponse } from './types';
+import type {
+  MenuApiClient,
+  OrderLocationPayload,
+  RequestBillResponse,
+  VerifyOtpResponse,
+} from './types';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -91,11 +96,12 @@ export const httpApiClient: MenuApiClient = {
 
   async placeOrder(
     sessionId: string,
-    items: PlaceOrderItemPayload[]
+    items: PlaceOrderItemPayload[],
+    location?: OrderLocationPayload
   ): Promise<Order> {
     return requestJson<Order>('/api/orders', {
       method: 'POST',
-      body: JSON.stringify({ sessionId, items }),
+      body: JSON.stringify({ sessionId, items, location }),
     });
   },
 

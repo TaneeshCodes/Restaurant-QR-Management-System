@@ -773,9 +773,26 @@ async function allocateOrderSequence(): Promise<number> {
   return store.orderSequence;
 }
 
+function haversineMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 export async function placeServerOrder(
   sessionId: string,
-  items: PlaceOrderItemPayload[]
+  items: PlaceOrderItemPayload[],
+  location?: { lat: number; lng: number }
 ): Promise<Order> {
   const sb = getSupabaseAdmin();
   let session: TableSession | undefined;
@@ -843,10 +860,38 @@ export async function placeServerOrder(
   });
 
   const subtotalPaise = lineItems.reduce((sum, l) => sum + l.lineTotalPaise, 0);
+  const totalQuantity = lineItems.reduce((sum, l) => sum + l.quantity, 0);
   const seq = await allocateOrderSequence();
+
   const isFlaggedTable =
     session.tableCode === 'T-09' || session.tableCode === 'FLAGGED';
-  const initialStatus: OrderStatus = isFlaggedTable ? 'FLAGGED' : 'PLACED';
+  const isLargeOrder = subtotalPaise > 350000 || totalQuantity > 10;
+
+  let geoFlagReason: string | undefined;
+  const restLat = Number(process.env.RESTAURANT_LAT);
+  const restLng = Number(process.env.RESTAURANT_LNG);
+  const maxRadius = Number(process.env.RESTAURANT_RADIUS_METERS) || 150;
+  if (Number.isFinite(restLat) && Number.isFinite(restLng)) {
+    if (!location) {
+      geoFlagReason =
+        'Location permission unavailable — waiting for staff confirmation.';
+    } else if (
+      haversineMeters(restLat, restLng, location.lat, location.lng) > maxRadius
+    ) {
+      geoFlagReason =
+        'Order placed outside restaurant range — waiting for staff confirmation.';
+    }
+  }
+
+  const shouldFlag = isFlaggedTable || isLargeOrder || Boolean(geoFlagReason);
+  const initialStatus: OrderStatus = shouldFlag ? 'FLAGGED' : 'PLACED';
+  const statusNote = isFlaggedTable
+    ? 'Waiting for staff confirmation before sending to the kitchen.'
+    : geoFlagReason
+    ? geoFlagReason
+    : isLargeOrder
+    ? 'Large order (> ₹3,500 or > 10 items) — waiting for staff confirmation.'
+    : undefined;
 
   const order: Order = {
     id: `ord-${Date.now()}-${seq}`,
@@ -858,9 +903,7 @@ export async function placeServerOrder(
     gstPaise: 0,
     totalPaise: subtotalPaise,
     placedAtIso: new Date().toISOString(),
-    statusNote: isFlaggedTable
-      ? 'Waiting for staff confirmation before sending to the kitchen.'
-      : undefined,
+    statusNote,
   };
 
   if (sb) {

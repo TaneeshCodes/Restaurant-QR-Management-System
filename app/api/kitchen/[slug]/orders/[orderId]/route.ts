@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
 import { updateServerOrderStatus } from '@/lib/server/store';
 import type { OrderStatus } from '@/types';
 
@@ -16,6 +17,9 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ slug: string; orderId: string }> }
 ) {
+  if (!(await isKitchenAuthorized())) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { orderId } = await context.params;
   const body = (await req.json().catch(() => ({}))) as {
     status?: OrderStatus;

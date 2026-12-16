@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
+import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
 import { setServerTableLifecycle } from '@/lib/server/store';
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ slug: string; tableCode: string }> }
 ) {
+  if (!(await isKitchenAuthorized())) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { slug, tableCode } = await context.params;
   const body = (await req.json().catch(() => ({}))) as {
     state?: 'OPEN' | 'CLOSED';

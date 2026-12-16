@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
+import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
 import { updateServerMenuItem } from '@/lib/server/store';
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ slug: string; itemId: string }> }
 ) {
+  if (!(await isKitchenAuthorized())) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { slug, itemId } = await context.params;
   const body = (await req.json().catch(() => ({}))) as {
     isSoldOut?: boolean;
