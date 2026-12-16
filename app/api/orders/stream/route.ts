@@ -56,6 +56,28 @@ export async function GET(req: Request) {
         }
       };
 
+      const pushMenuSnapshot = async () => {
+        if (!restaurantSlug || closed) return;
+        const menu = await getServerMenu(restaurantSlug);
+        const payload = { type: 'menu', menu };
+        const json = JSON.stringify(payload);
+        if (json !== lastMenuJson) {
+          lastMenuJson = json;
+          sendPayload(payload);
+        }
+      };
+
+      const pushTableSnapshot = async () => {
+        if (!restaurantSlug || !tableCode || closed) return;
+        const tableState = await getServerTableState(restaurantSlug, tableCode);
+        const payload = { type: 'table', tableState };
+        const json = JSON.stringify(payload);
+        if (json !== lastTableJson) {
+          lastTableJson = json;
+          sendPayload(payload);
+        }
+      };
+
       const pushKitchenSnapshot = async () => {
         if (!restaurantSlug || closed) return;
         const [orders, requests, menu, tables] = await Promise.all([
@@ -75,7 +97,11 @@ export async function GET(req: Request) {
       // Send initial snapshot immediately
       try {
         if (sessionId) {
-          await pushSessionOrders();
+          await Promise.all([
+            pushSessionOrders(),
+            pushMenuSnapshot(),
+            pushTableSnapshot(),
+          ]);
         } else if (restaurantSlug) {
           await pushKitchenSnapshot();
         }
@@ -97,26 +123,14 @@ export async function GET(req: Request) {
               restaurantSlug &&
               event.restaurantSlug === restaurantSlug
             ) {
-              const menu = await getServerMenu(restaurantSlug);
-              const payload = { type: 'menu', menu };
-              const json = JSON.stringify(payload);
-              if (json !== lastMenuJson) {
-                lastMenuJson = json;
-                sendPayload(payload);
-              }
+              await pushMenuSnapshot();
             } else if (
               event.type === 'table' &&
               restaurantSlug &&
               tableCode &&
               event.restaurantSlug === restaurantSlug
             ) {
-              const tableState = await getServerTableState(restaurantSlug, tableCode);
-              const payload = { type: 'table', tableState };
-              const json = JSON.stringify(payload);
-              if (json !== lastTableJson) {
-                lastTableJson = json;
-                sendPayload(payload);
-              }
+              await pushTableSnapshot();
             }
           } else if (restaurantSlug && event.restaurantSlug === restaurantSlug) {
             await pushKitchenSnapshot();
@@ -133,7 +147,11 @@ export async function GET(req: Request) {
           void (async () => {
             try {
               if (sessionId) {
-                await pushSessionOrders();
+                await Promise.all([
+                  pushSessionOrders(),
+                  pushMenuSnapshot(),
+                  pushTableSnapshot(),
+                ]);
               } else if (restaurantSlug) {
                 await pushKitchenSnapshot();
               }
