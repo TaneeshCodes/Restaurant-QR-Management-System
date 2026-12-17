@@ -62,7 +62,7 @@ export function TableQrCodesView({
     const stateMap = new Map(tables.map((t) => [t.tableCode, t.state]));
     return EIGHT_TABLES.map((code) => ({
       tableCode: code,
-      state: stateMap.get(code) ?? (code === 'T-02' ? 'CLOSED' : 'OPEN'),
+      state: stateMap.get(code) ?? 'CLOSED',
       url: `${normalizedBaseUrl}/r/${encodeURIComponent(restaurantSlug)}/t/${encodeURIComponent(code)}`,
     }));
   }, [normalizedBaseUrl, restaurantSlug, tables]);

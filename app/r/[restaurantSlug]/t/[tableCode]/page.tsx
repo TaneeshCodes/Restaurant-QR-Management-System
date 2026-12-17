@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { MenuSkeleton } from '@/components/MenuSkeleton';
 import { TableMenuShell } from '@/components/TableMenuShell';
+import { getDeviceIdFromCookies } from '@/lib/server/deviceCookie';
 import {
   createOrJoinServerSession,
   getServerMenu,
@@ -28,26 +29,42 @@ async function TableRouteContent({ params, searchParams }: TablePageProps) {
     typeof resolvedSearch.nfc === 'string' ? resolvedSearch.nfc : undefined;
   const proofs: Proof[] = nfcToken ? ['nfc'] : [];
 
-  const restaurant = getServerRestaurant(restaurantSlug);
-  const [menu, tableState, session] = await Promise.all([
-    getServerMenu(restaurantSlug),
-    getServerTableState(restaurantSlug, tableCode),
-    createOrJoinServerSession(restaurantSlug, tableCode, proofs),
-  ]);
-  const orders = await getServerOrdersBySession(session.sessionId);
+  const deviceId = await getDeviceIdFromCookies();
+
+  // If the device already has its cookie, prefetch everything on the server.
+  // First-time scanners hydrate via POST /api/tables/... so the cookie is set.
+  if (deviceId) {
+    const restaurant = getServerRestaurant(restaurantSlug);
+    const [menu, session] = await Promise.all([
+      getServerMenu(restaurantSlug),
+      createOrJoinServerSession(restaurantSlug, tableCode, proofs, deviceId),
+    ]);
+    const [tableState, orders] = await Promise.all([
+      getServerTableState(restaurantSlug, tableCode, deviceId),
+      getServerOrdersBySession(session.sessionId),
+    ]);
+
+    return (
+      <TableMenuShell
+        restaurantSlug={restaurantSlug}
+        tableCode={tableCode}
+        nfcToken={nfcToken}
+        initialData={{
+          restaurant,
+          menu,
+          tableState,
+          session,
+          orders,
+        }}
+      />
+    );
+  }
 
   return (
     <TableMenuShell
       restaurantSlug={restaurantSlug}
       tableCode={tableCode}
       nfcToken={nfcToken}
-      initialData={{
-        restaurant,
-        menu,
-        tableState,
-        session,
-        orders,
-      }}
     />
   );
 }

@@ -1,11 +1,12 @@
 'use client';
 
-import { BellRing, Check, Clock, Droplets, Lock, ShieldCheck } from 'lucide-react';
+import { BellRing, Check, Clock, Droplets, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import type { Proof, TableLifecycleState } from '@/types';
 
 interface TableStatusBannerProps {
   state: TableLifecycleState;
   proofs: Proof[];
+  joinPin?: string;
   orderCount: number;
   waiterCalled: boolean;
   isCallingWaiter: boolean;
@@ -19,6 +20,7 @@ interface TableStatusBannerProps {
 export function TableStatusBanner({
   state,
   proofs,
+  joinPin,
   orderCount,
   waiterCalled,
   isCallingWaiter,
@@ -58,6 +60,23 @@ export function TableStatusBanner({
             style={{ borderColor: 'var(--hairline)' }}
           >
             <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
+          </span>
+        )}
+
+        {state === 'OPEN' && joinPin && (
+          <span
+            title="Share this 4-digit join code with others at your table"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] border bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-primary)]"
+            style={{ borderColor: 'var(--hairline)' }}
+          >
+            <KeyRound
+              className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+              strokeWidth={1.75}
+            />
+            <span className="text-[var(--text-secondary)]">Join code:</span>
+            <strong className="font-mono text-[13px] font-bold tracking-wider">
+              {joinPin}
+            </strong>
           </span>
         )}
 

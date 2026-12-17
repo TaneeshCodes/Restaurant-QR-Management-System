@@ -544,6 +544,7 @@ export function TableMenuShell({
           <TableStatusBanner
             state={session.state}
             proofs={session.proofs}
+            joinPin={session.joinPin}
             orderCount={orders.length}
             waiterCalled={waiterCalled}
             isCallingWaiter={isCallingWaiter}

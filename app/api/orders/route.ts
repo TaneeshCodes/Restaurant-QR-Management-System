@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getDeviceIdFromCookies } from '@/lib/server/deviceCookie';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import {
   getServerOrdersBySession,
@@ -45,7 +46,13 @@ export async function POST(req: Request) {
       : undefined;
 
   try {
-    const order = await placeServerOrder(body.sessionId, body.items, location);
+    const deviceId = await getDeviceIdFromCookies();
+    const order = await placeServerOrder(
+      body.sessionId,
+      body.items,
+      location,
+      deviceId
+    );
     return NextResponse.json(order, { status: 201 });
   } catch (err) {
     return NextResponse.json(

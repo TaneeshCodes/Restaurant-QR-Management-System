@@ -166,6 +166,10 @@ export interface TableSession {
   maskedPhone?: string;
   billRequested?: boolean;
   billPaid?: boolean;
+  joinPin?: string;
+  isHost?: boolean;
+  hostDeviceId?: string;
+  memberDeviceIds?: string[];
 }
 
 export interface TableStateResponse {
