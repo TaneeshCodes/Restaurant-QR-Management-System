@@ -6,6 +6,7 @@ import {
   updateKitchenPasscode,
   verifyKitchenPasscode,
 } from '@/lib/server/kitchenAuth';
+import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 
 export async function GET() {
   const authenticated = await isKitchenAuthorized();
@@ -13,6 +14,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`kitchen-auth:${ip}`, 5, 15 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: 'Too many login attempts. Please try again in 15 minutes.' },
+      { status: 429 }
+    );
+  }
+
   const body = (await req.json().catch(() => ({}))) as { passcode?: string };
   if (!body.passcode || !(await verifyKitchenPasscode(body.passcode))) {
     return NextResponse.json(

@@ -20,7 +20,7 @@ export async function PATCH(
   if (!(await isKitchenAuthorized())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const { orderId } = await context.params;
+  const { slug, orderId } = await context.params;
   const body = (await req.json().catch(() => ({}))) as {
     status?: OrderStatus;
     statusNote?: string;
@@ -35,6 +35,7 @@ export async function PATCH(
 
   try {
     const updated = await updateServerOrderStatus(
+      slug,
       orderId,
       body.status,
       body.statusNote

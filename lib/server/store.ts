@@ -813,14 +813,27 @@ export async function placeServerOrder(
   if (!session || session.state === 'CLOSED') {
     throw new Error('This table is currently closed. Ask staff to start your table.');
   }
+  if (session.requiresPin && !session.isMember) {
+    throw new Error('Please enter your table PIN before placing an order.');
+  }
   if (items.length === 0) {
     throw new Error('Your cart is empty.');
+  }
+  if (items.length > 50) {
+    throw new Error('Too many items in a single order.');
   }
 
   const serverMenu = await getServerMenu(session.restaurantSlug);
   const serverMenuItems = serverMenu.items;
 
   const lineItems: OrderLineItem[] = items.map((payload, idx) => {
+    if (
+      !Number.isSafeInteger(payload.quantity) ||
+      payload.quantity < 1 ||
+      payload.quantity > 50
+    ) {
+      throw new Error('Item quantity must be between 1 and 50.');
+    }
     const menuItem = serverMenuItems.find((m) => m.id === payload.menuItemId);
     if (!menuItem) {
       throw new Error(`Item ${payload.menuItemId} is no longer available.`);
@@ -836,7 +849,10 @@ export async function placeServerOrder(
 
     let addOnTotal = 0;
     const addOnNames: string[] = [];
-    for (const aoId of payload.addOnIds) {
+    const safeAddOnIds = Array.isArray(payload.addOnIds)
+      ? Array.from(new Set(payload.addOnIds))
+      : [];
+    for (const aoId of safeAddOnIds) {
       const found = menuItem.addOnGroups
         ?.flatMap((g) => g.addOns)
         .find((a) => a.id === aoId);
@@ -856,7 +872,10 @@ export async function placeServerOrder(
       addOnNames,
       quantity: payload.quantity,
       lineTotalPaise: unitTotal * payload.quantity,
-      specialInstructions: payload.specialInstructions?.trim() || undefined,
+      specialInstructions:
+        typeof payload.specialInstructions === 'string'
+          ? payload.specialInstructions.trim().slice(0, 200) || undefined
+          : undefined,
     };
   });
 
@@ -1035,28 +1054,35 @@ export async function getServerKitchenOrders(
 }
 
 export async function updateServerOrderStatus(
+  slug: string,
   orderId: string,
   nextStatus: OrderStatus,
   statusNote?: string
 ): Promise<KitchenOrderView> {
+  const safeNote =
+    typeof statusNote === 'string'
+      ? statusNote.trim().slice(0, 200) || undefined
+      : undefined;
   const sb = getSupabaseAdmin();
   if (sb) {
     const { data: row, error } = await sb
       .from('qr_orders')
       .select('session_id, restaurant_slug, table_code, data')
       .eq('id', orderId)
+      .eq('restaurant_slug', slug)
       .maybeSingle();
     assertNoSupabaseError(error, 'updateServerOrderStatus read');
     if (!row) throw new Error('Order not found.');
 
     const target = row.data as Order;
     target.status = nextStatus;
-    target.statusNote = statusNote;
+    target.statusNote = safeNote;
 
     const { error: upErr } = await sb
       .from('qr_orders')
       .update({ data: target, updated_at: new Date().toISOString() })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('restaurant_slug', slug);
     assertNoSupabaseError(upErr, 'updateServerOrderStatus update');
 
     const restaurantSlug = row.restaurant_slug as string;
@@ -1075,19 +1101,18 @@ export async function updateServerOrderStatus(
     const target = orders.find((o) => o.id === orderId);
     if (!target) continue;
     const session = store.sessions.get(sessionId);
+    if (!session || session.restaurantSlug !== slug) continue;
     target.status = nextStatus;
-    target.statusNote = statusNote;
-    if (session) {
-      broadcast({
-        type: 'orders',
-        restaurantSlug: session.restaurantSlug,
-        sessionId,
-      });
-    }
+    target.statusNote = safeNote;
+    broadcast({
+      type: 'orders',
+      restaurantSlug: session.restaurantSlug,
+      sessionId,
+    });
     return {
       ...target,
-      tableCode: session?.tableCode ?? 'T-04',
-      restaurantSlug: session?.restaurantSlug ?? 'tamarind-and-copper',
+      tableCode: session.tableCode,
+      restaurantSlug: session.restaurantSlug,
     };
   }
   throw new Error('Order not found.');
@@ -1128,6 +1153,8 @@ export async function createServerTableRequest(
   note?: string,
   paid?: boolean
 ): Promise<TableServiceRequest> {
+  const safeNote =
+    typeof note === 'string' ? note.trim().slice(0, 200) || undefined : undefined;
   const sb = getSupabaseAdmin();
   if (sb) {
     const { data: sessRow, error: sessErr } = await sb
@@ -1142,7 +1169,7 @@ export async function createServerTableRequest(
     const slug = session?.restaurantSlug ?? fallback.slug;
     const tableCode = session?.tableCode ?? fallback.tableCode;
 
-    if (type === 'bill' && session) {
+    if (type === 'bill' && session && session.state === 'OPEN') {
       session.billRequested = true;
       if (paid) {
         session.billPaid = true;
@@ -1159,7 +1186,7 @@ export async function createServerTableRequest(
       restaurantSlug: slug,
       tableCode,
       type,
-      note,
+      note: safeNote,
       createdAtIso: new Date().toISOString(),
       resolved: false,
     };
@@ -1185,7 +1212,7 @@ export async function createServerTableRequest(
   const slug = session?.restaurantSlug ?? fallback.slug;
   const tableCode = session?.tableCode ?? fallback.tableCode;
 
-  if (type === 'bill' && session) {
+  if (type === 'bill' && session && session.state === 'OPEN') {
     session.billRequested = true;
     if (paid) {
       session.billPaid = true;
@@ -1198,7 +1225,7 @@ export async function createServerTableRequest(
     restaurantSlug: slug,
     tableCode,
     type,
-    note,
+    note: safeNote,
     createdAtIso: new Date().toISOString(),
     resolved: false,
   };

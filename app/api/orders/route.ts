@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const allowed = checkRateLimit(`orders:${ip}:${body.sessionId}`, 4, 5 * 60 * 1000);
+  const allowed = checkRateLimit(`orders:${ip}`, 8, 5 * 60 * 1000);
   if (!allowed) {
     return NextResponse.json(
       { error: 'Too many orders placed too quickly. Please wait a minute or ask staff.' },
