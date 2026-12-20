@@ -270,6 +270,21 @@ export const mockApiClient: MenuApiClient = {
     return [...(mockOrdersBySession.get(sessionId) ?? [])];
   },
 
+  async getOrdersWithState(sessionId: string) {
+    await delay(160);
+    const session = mockSessions.get(sessionId);
+    return {
+      orders: [...(mockOrdersBySession.get(sessionId) ?? [])],
+      sessionState: session
+        ? {
+            billRequested: Boolean(session.billRequested),
+            billPaid: Boolean(session.billPaid),
+            billPaymentMethod: session.billPaymentMethod,
+          }
+        : null,
+    };
+  },
+
   subscribeToOrderUpdates(
     sessionId: string,
     callback: (orders: Order[]) => void

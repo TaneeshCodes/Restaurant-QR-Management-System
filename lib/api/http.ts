@@ -4,6 +4,7 @@ import type {
   TableServiceRequest,
 } from '@/lib/server/store';
 import type {
+  BillPaymentMethod,
   MenuData,
   Order,
   OrderStatus,
@@ -116,6 +117,28 @@ export const httpApiClient: MenuApiClient = {
     return data.orders;
   },
 
+  async getOrdersWithState(sessionId: string): Promise<{
+    orders: Order[];
+    sessionState: {
+      billRequested: boolean;
+      billPaid: boolean;
+      billPaymentMethod?: BillPaymentMethod;
+    } | null;
+  }> {
+    const data = await requestJson<{
+      orders: Order[];
+      sessionState?: {
+        billRequested: boolean;
+        billPaid: boolean;
+        billPaymentMethod?: BillPaymentMethod;
+      } | null;
+    }>(`/api/orders?sessionId=${encodeURIComponent(sessionId)}`);
+    return {
+      orders: data.orders,
+      sessionState: data.sessionState ?? null,
+    };
+  },
+
   subscribeToOrderUpdates(
     sessionId: string,
     callback: (orders: Order[]) => void
@@ -159,7 +182,7 @@ export const httpApiClient: MenuApiClient = {
 
   async requestBill(
     sessionId: string,
-    options?: { paid?: boolean }
+    options?: { paid?: boolean; paymentMethod?: BillPaymentMethod }
   ): Promise<RequestBillResponse> {
     await requestJson('/api/table-requests', {
       method: 'POST',
@@ -167,6 +190,7 @@ export const httpApiClient: MenuApiClient = {
         sessionId,
         type: 'bill',
         paid: options?.paid,
+        paymentMethod: options?.paymentMethod,
       }),
     });
     return {

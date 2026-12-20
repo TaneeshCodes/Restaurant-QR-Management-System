@@ -3,6 +3,7 @@ import { getDeviceIdFromCookies } from '@/lib/server/deviceCookie';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import {
   getServerOrdersBySession,
+  getServerSessionBillState,
   placeServerOrder,
 } from '@/lib/server/store';
 import type { PlaceOrderItemPayload } from '@/types';
@@ -13,7 +14,11 @@ export async function GET(req: Request) {
   if (!sessionId) {
     return NextResponse.json({ error: 'sessionId is required' }, { status: 400 });
   }
-  return NextResponse.json({ orders: await getServerOrdersBySession(sessionId) });
+  const [orders, sessionState] = await Promise.all([
+    getServerOrdersBySession(sessionId),
+    getServerSessionBillState(sessionId),
+  ]);
+  return NextResponse.json({ orders, sessionState });
 }
 
 export async function POST(req: Request) {

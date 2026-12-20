@@ -14,6 +14,8 @@ export type TrustLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export type TableLifecycleState = 'CLOSED' | 'OPEN';
 
+export type BillPaymentMethod = 'upi' | 'card' | 'cash';
+
 export type OrderStatus =
   | 'PLACED'
   | 'VERIFIED'
@@ -166,6 +168,7 @@ export interface TableSession {
   maskedPhone?: string;
   billRequested?: boolean;
   billPaid?: boolean;
+  billPaymentMethod?: BillPaymentMethod;
   joinPin?: string;
   isHost?: boolean;
   hostDeviceId?: string;

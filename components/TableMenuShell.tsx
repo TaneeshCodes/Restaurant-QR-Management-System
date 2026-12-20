@@ -260,11 +260,19 @@ export function TableMenuShell({
         const payload = JSON.parse(event.data) as {
           type?: string;
           orders?: import('@/types').Order[];
+          sessionState?: {
+            billRequested?: boolean;
+            billPaid?: boolean;
+            billPaymentMethod?: import('@/types').BillPaymentMethod;
+          } | null;
           menu?: import('@/types').MenuData;
           tableState?: import('@/types').TableStateResponse;
         };
         if (payload.type === 'orders' && Array.isArray(payload.orders)) {
           setOrders(payload.orders);
+          if (payload.sessionState?.billRequested) {
+            setBillRequested(payload.sessionState.billPaymentMethod);
+          }
         } else if (payload.type === 'menu' && payload.menu) {
           setMenu(payload.menu);
         } else if (payload.type === 'table' && payload.tableState) {
@@ -276,8 +284,13 @@ export function TableMenuShell({
     };
     const refreshOrders = () => {
       void apiClient
-        .getOrders(session.sessionId)
-        .then((latest) => setOrders(latest))
+        .getOrdersWithState(session.sessionId)
+        .then(({ orders: latest, sessionState }) => {
+          setOrders(latest);
+          if (sessionState?.billRequested) {
+            setBillRequested(sessionState.billPaymentMethod);
+          }
+        })
         .catch(() => {});
     };
 
@@ -292,7 +305,15 @@ export function TableMenuShell({
       clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [session?.sessionId, restaurantSlug, tableCode, setOrders, setMenu, setTableLifecycle]);
+  }, [
+    session?.sessionId,
+    restaurantSlug,
+    tableCode,
+    setOrders,
+    setMenu,
+    setTableLifecycle,
+    setBillRequested,
+  ]);
 
   // Filtered categories & items
   const filteredGroups = useMemo(() => {
@@ -692,6 +713,7 @@ export function TableMenuShell({
           sessionId={session.sessionId}
           orders={orders}
           billRequested={session.billRequested}
+          billPaymentMethod={session.billPaymentMethod}
           onBillRequested={setBillRequested}
           onBackToMenu={() => setActiveScreen('menu')}
         />

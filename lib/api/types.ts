@@ -1,4 +1,5 @@
 import type {
+  BillPaymentMethod,
   MenuData,
   Order,
   PlaceOrderItemPayload,
@@ -46,13 +47,21 @@ export interface MenuApiClient {
     location?: OrderLocationPayload
   ): Promise<Order>;
   getOrders(sessionId: string): Promise<Order[]>;
+  getOrdersWithState(sessionId: string): Promise<{
+    orders: Order[];
+    sessionState: {
+      billRequested: boolean;
+      billPaid: boolean;
+      billPaymentMethod?: BillPaymentMethod;
+    } | null;
+  }>;
   subscribeToOrderUpdates(
     sessionId: string,
     callback: (orders: Order[]) => void
   ): () => void;
   requestBill(
     sessionId: string,
-    options?: { paid?: boolean }
+    options?: { paid?: boolean; paymentMethod?: BillPaymentMethod }
   ): Promise<RequestBillResponse>;
   callWaiter(sessionId: string): Promise<{ calledAtIso: string }>;
   requestWater(sessionId: string): Promise<{ requestedAtIso: string }>;

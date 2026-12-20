@@ -4,6 +4,7 @@ import path from 'node:path';
 import { MOCK_MENU_DATA } from '@/mocks/menu';
 import { getMockRestaurantBySlug } from '@/mocks/restaurant';
 import type {
+  BillPaymentMethod,
   MenuItem,
   Order,
   OrderLineItem,
@@ -1161,14 +1162,54 @@ function parseSessionIdFallback(sessionId: string): {
   return { slug: 'tamarind-and-copper', tableCode: 'T-04' };
 }
 
+export async function getServerSessionBillState(sessionId: string): Promise<{
+  billRequested: boolean;
+  billPaid: boolean;
+  billPaymentMethod?: BillPaymentMethod;
+} | null> {
+  const sb = getSupabaseAdmin();
+  if (sb) {
+    const { data, error } = await sb
+      .from('qr_sessions')
+      .select('data')
+      .eq('id', sessionId)
+      .maybeSingle();
+    assertNoSupabaseError(error, 'getServerSessionBillState');
+    const s = data?.data as TableSession | undefined;
+    if (!s) return null;
+    return {
+      billRequested: Boolean(s.billRequested),
+      billPaid: Boolean(s.billPaid),
+      billPaymentMethod: s.billPaymentMethod,
+    };
+  }
+  const s = getStore().sessions.get(sessionId);
+  if (!s) return null;
+  return {
+    billRequested: Boolean(s.billRequested),
+    billPaid: Boolean(s.billPaid),
+    billPaymentMethod: s.billPaymentMethod,
+  };
+}
+
 export async function createServerTableRequest(
   sessionId: string,
   type: TableServiceRequest['type'],
   note?: string,
-  paid?: boolean
+  paid?: boolean,
+  paymentMethod?: BillPaymentMethod
 ): Promise<TableServiceRequest> {
+  const methodLabel =
+    paymentMethod === 'upi'
+      ? 'Payment mode: UPI'
+      : paymentMethod === 'card'
+        ? 'Payment mode: Card'
+        : paymentMethod === 'cash'
+          ? 'Payment mode: Cash'
+          : undefined;
   const safeNote =
-    typeof note === 'string' ? note.trim().slice(0, 200) || undefined : undefined;
+    (typeof note === 'string' ? note.trim().slice(0, 200) || undefined : undefined) ??
+    methodLabel;
   const sb = getSupabaseAdmin();
   if (sb) {
     const { data: sessRow, error: sessErr } = await sb
@@ -1185,6 +1226,9 @@ export async function createServerTableRequest(
 
     if (type === 'bill' && session && session.state === 'OPEN') {
       session.billRequested = true;
+      if (paymentMethod) {
+        session.billPaymentMethod = paymentMethod;
+      }
       if (paid) {
         session.billPaid = true;
       }
@@ -1243,6 +1287,9 @@ export async function createServerTableRequest(
 
   if (type === 'bill' && session && session.state === 'OPEN') {
     session.billRequested = true;
+    if (paymentMethod) {
+      session.billPaymentMethod = paymentMethod;
+    }
     if (paid) {
       session.billPaid = true;
       store.tableStateOverrides.set(`sess-${slug}-${tableCode}`, 'CLOSED');

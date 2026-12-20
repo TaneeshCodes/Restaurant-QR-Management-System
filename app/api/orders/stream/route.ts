@@ -3,6 +3,7 @@ import {
   getServerKitchenOrders,
   getServerMenu,
   getServerOrdersBySession,
+  getServerSessionBillState,
   getServerTableRequests,
   getServerTableState,
   getServerTablesOverview,
@@ -47,8 +48,11 @@ export async function GET(req: Request) {
 
       const pushSessionOrders = async () => {
         if (!sessionId || closed) return;
-        const orders = await getServerOrdersBySession(sessionId);
-        const payload = { type: 'orders', orders };
+        const [orders, sessionState] = await Promise.all([
+          getServerOrdersBySession(sessionId),
+          getServerSessionBillState(sessionId),
+        ]);
+        const payload = { type: 'orders', orders, sessionState };
         const json = JSON.stringify(payload);
         if (json !== lastOrdersJson) {
           lastOrdersJson = json;
@@ -114,7 +118,7 @@ export async function GET(req: Request) {
           if (closed) return;
           if (sessionId) {
             if (
-              event.type === 'orders' &&
+              (event.type === 'orders' || event.type === 'requests') &&
               (!event.sessionId || event.sessionId === sessionId)
             ) {
               await pushSessionOrders();

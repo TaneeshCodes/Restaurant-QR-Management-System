@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
+  BillPaymentMethod,
   CartItem,
   MenuData,
   Order,
@@ -49,7 +50,7 @@ interface MenuStoreState {
   addOrder: (order: Order) => void;
   setActiveOrderId: (orderId: string | null) => void;
   setActiveScreen: (screen: ActiveScreen) => void;
-  setBillRequested: () => void;
+  setBillRequested: (paymentMethod?: BillPaymentMethod) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
 }
@@ -184,9 +185,16 @@ export const useMenuStore = create<MenuStoreState>()(
 
       setActiveScreen: (activeScreen) => set({ activeScreen }),
 
-      setBillRequested: () =>
+      setBillRequested: (paymentMethod) =>
         set((state) => ({
-          session: state.session ? { ...state.session, billRequested: true } : null,
+          session: state.session
+            ? {
+                ...state.session,
+                billRequested: true,
+                billPaymentMethod:
+                  paymentMethod ?? state.session.billPaymentMethod,
+              }
+            : null,
         })),
 
       setLoading: (isLoading) => set({ isLoading }),

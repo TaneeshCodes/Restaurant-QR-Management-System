@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import type { BillPaymentMethod } from '@/types';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import {
   createServerTableRequest,
@@ -11,6 +12,7 @@ export async function POST(req: Request) {
     type?: TableServiceRequest['type'];
     note?: string;
     paid?: boolean;
+    paymentMethod?: BillPaymentMethod;
   };
 
   if (!body.sessionId || !body.type) {
@@ -32,7 +34,8 @@ export async function POST(req: Request) {
     body.sessionId,
     body.type,
     body.note,
-    body.paid
+    body.paid,
+    body.paymentMethod
   );
   return NextResponse.json(created, { status: 201 });
 }
