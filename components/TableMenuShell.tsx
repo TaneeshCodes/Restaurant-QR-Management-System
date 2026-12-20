@@ -169,7 +169,7 @@ export function TableMenuShell({
               lng: pos.coords.longitude,
             }),
           () => resolve(undefined),
-          { enableHighAccuracy: false, timeout: 2500, maximumAge: 120000 }
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 }
         );
       }),
     []
