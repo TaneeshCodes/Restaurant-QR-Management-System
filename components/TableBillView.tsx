@@ -143,28 +143,6 @@ export function TableBillView({
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
-
-    const startedAt = Date.now();
-
-    const handleReturn = () => {
-      if (document.visibilityState === 'visible' && Date.now() - startedAt > 1200) {
-        const activeHelpers = qrHelpers;
-        setQrHelpers(null);
-        setWaitingForUpiApp(false);
-        void activeHelpers.triggerPay({
-          method: 'qr',
-          stampLabel: 'PAID',
-          successMessage: 'Payment confirmed via UPI. Thank you!',
-        });
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleReturn);
-    window.addEventListener('focus', handleReturn);
-    return () => {
-      document.removeEventListener('visibilitychange', handleReturn);
-      window.removeEventListener('focus', handleReturn);
-    };
   }, [qrHelpers, waitingForUpiApp, restaurant.name, tableCode]);
 
   const handlePayAction = async (order: { method?: string }) => {
@@ -227,11 +205,29 @@ export function TableBillView({
           {(billRequested || statusBanner) && (
             <div
               role="status"
-              className="mx-auto mb-4 flex h-11 max-w-[480px] items-center justify-center gap-2 rounded-[10px] border bg-[var(--bg-card)] px-3 text-[14px] font-medium text-[var(--positive)]"
-              style={{ borderColor: 'var(--hairline)' }}
+              className="mx-auto mb-4 max-w-[480px] rounded-[14px] border bg-[var(--bg-card)] p-4"
+              style={{
+                borderColor: 'var(--hairline)',
+                boxShadow: 'var(--shadow-sm)',
+              }}
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>{statusBanner ?? 'Bill requested — staff is on the way'}</span>
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--positive)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>{statusBanner ?? 'Bill requested — staff is on the way'}</span>
+              </div>
+              <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">
+                Your bill is below. While our staff is on the way, we&apos;d love your feedback!
+              </p>
+              <a
+                href={reviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--bg-raised)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:opacity-90"
+              >
+                <Star className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" strokeWidth={2} />
+                <span>Leave a Google review</span>
+                <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={2} />
+              </a>
             </div>
           )}
 
@@ -426,10 +422,24 @@ export function TableBillView({
                   Complete {qrHelpers.totalFormatted} in your UPI app
                 </p>
                 <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                  Once paid, you will be redirected back to your table receipt automatically.
+                  After completing payment in your UPI app, please show the confirmation screen to our staff to settle your bill.
                 </p>
 
                 <div className="mt-5 space-y-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiClient.requestBill(sessionId, { paid: false });
+                      onBillRequested();
+                      closeUpiSheet();
+                      setStatusBanner(
+                        'UPI verification requested — please show your payment screen to staff'
+                      );
+                    }}
+                    className="flex h-11 w-full items-center justify-center rounded-[10px] bg-[var(--accent)] text-[14px] font-semibold text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)]"
+                  >
+                    I&apos;ve paid — notify staff to verify
+                  </button>
                   <button
                     type="button"
                     onClick={() => setWaitingForUpiApp(false)}

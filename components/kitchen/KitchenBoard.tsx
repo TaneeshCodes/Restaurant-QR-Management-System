@@ -1054,7 +1054,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
                           type="button"
                           disabled={isBusy}
                           onClick={() =>
-                            handleStatusChange(order.id, 'ACCEPTED')
+                            handleStatusChange(order.id, 'PREPARING')
                           }
                           className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-[14px] font-semibold text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)] disabled:opacity-60"
                         >
@@ -1084,21 +1084,8 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
                       </>
                     )}
 
-                    {order.status === 'ACCEPTED' && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          handleStatusChange(order.id, 'PREPARING')
-                        }
-                        className="flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#F59E0B] px-3 text-[14px] font-semibold text-[#080b10] transition-opacity duration-150 hover:opacity-90 disabled:opacity-60"
-                      >
-                        <Flame className="h-4 w-4" strokeWidth={2} />
-                        <span>Start preparing</span>
-                      </button>
-                    )}
-
-                    {order.status === 'PREPARING' && (
+                    {(order.status === 'ACCEPTED' ||
+                      order.status === 'PREPARING') && (
                       <button
                         type="button"
                         disabled={isBusy}
