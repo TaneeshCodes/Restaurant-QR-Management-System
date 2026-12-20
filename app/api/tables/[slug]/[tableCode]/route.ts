@@ -35,6 +35,7 @@ export async function POST(
   const body = (await req.json().catch(() => ({}))) as {
     proofs?: Proof[];
     qrToken?: string;
+    location?: { lat?: number; lng?: number };
   };
   const k = body.qrToken ?? new URL(req.url).searchParams.get('k') ?? undefined;
   if (!verifyTableQrToken(slug, tableCode, k)) {
@@ -47,22 +48,41 @@ export async function POST(
   const existingDeviceId = await getDeviceIdFromCookies();
   const deviceId = existingDeviceId ?? generateDeviceId();
 
-  const session = await createOrJoinServerSession(
-    slug,
-    tableCode,
-    Array.isArray(body.proofs) ? body.proofs : [],
-    deviceId
-  );
+  const location =
+    typeof body.location?.lat === 'number' &&
+    typeof body.location?.lng === 'number'
+      ? { lat: body.location.lat, lng: body.location.lng }
+      : undefined;
 
-  const res = NextResponse.json(session);
-  if (!existingDeviceId) {
-    res.cookies.set(DEVICE_COOKIE_NAME, deviceId, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 30 * 24 * 60 * 60,
-    });
+  try {
+    const session = await createOrJoinServerSession(
+      slug,
+      tableCode,
+      Array.isArray(body.proofs) ? body.proofs : [],
+      deviceId,
+      location
+    );
+
+    const res = NextResponse.json(session);
+    if (!existingDeviceId) {
+      res.cookies.set(DEVICE_COOKIE_NAME, deviceId, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 30 * 24 * 60 * 60,
+      });
+    }
+    return res;
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to open table at this location.',
+      },
+      { status: 403 }
+    );
   }
-  return res;
 }

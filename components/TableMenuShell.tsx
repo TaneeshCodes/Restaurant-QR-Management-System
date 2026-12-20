@@ -155,15 +155,44 @@ export function TableMenuShell({
     });
   };
 
+  const getOptionalLocation = useCallback(
+    (): Promise<{ lat: number; lng: number } | undefined> =>
+      new Promise((resolve) => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          resolve(undefined);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) =>
+            resolve({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            }),
+          () => resolve(undefined),
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+        );
+      }),
+    []
+  );
+
   const fetchAndHydrate = useCallback(async () => {
     const proofs: Proof[] = nfcToken ? ['nfc'] : [];
-    const [restData, menuData, stateData, sessionData] = await Promise.all([
+    const location = await getOptionalLocation();
+    const [restData, menuData, sessionData] = await Promise.all([
       apiClient.getRestaurant(restaurantSlug),
       apiClient.getMenu(restaurantSlug),
-      apiClient.getTableState(restaurantSlug, tableCode, qrToken),
-      apiClient.createOrJoinSession(restaurantSlug, tableCode, proofs, qrToken),
+      apiClient.createOrJoinSession(
+        restaurantSlug,
+        tableCode,
+        proofs,
+        qrToken,
+        location
+      ),
     ]);
-    const existingOrders = await apiClient.getOrders(sessionData.sessionId);
+    const [stateData, existingOrders] = await Promise.all([
+      apiClient.getTableState(restaurantSlug, tableCode, qrToken),
+      apiClient.getOrders(sessionData.sessionId),
+    ]);
 
     setInitialData({
       restaurant: restData,
@@ -176,7 +205,7 @@ export function TableMenuShell({
     if (menuData.categories[0]) {
       setActiveCategoryId('all');
     }
-  }, [restaurantSlug, tableCode, nfcToken, qrToken, setInitialData]);
+  }, [restaurantSlug, tableCode, nfcToken, qrToken, getOptionalLocation, setInitialData]);
 
   const handleRetry = useCallback(() => {
     setLoading(true);
@@ -412,23 +441,6 @@ export function TableMenuShell({
     },
     [cartItems, tableKey, updateCartQuantity]
   );
-
-  const getOptionalLocation = (): Promise<{ lat: number; lng: number } | undefined> =>
-    new Promise((resolve) => {
-      if (typeof navigator === 'undefined' || !navigator.geolocation) {
-        resolve(undefined);
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) =>
-          resolve({
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-          }),
-        () => resolve(undefined),
-        { enableHighAccuracy: false, timeout: 3500, maximumAge: 60000 }
-      );
-    });
 
   const submitOrderToServer = async () => {
     if (!session) return;

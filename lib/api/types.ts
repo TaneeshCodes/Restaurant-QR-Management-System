@@ -35,7 +35,8 @@ export interface MenuApiClient {
     slug: string,
     tableCode: string,
     proofs: Proof[],
-    qrToken?: string
+    qrToken?: string,
+    location?: OrderLocationPayload
   ): Promise<TableSession>;
   joinWithPin(sessionId: string, pin: string): Promise<TableSession>;
   verifyOtp(phone: string, code: string): Promise<VerifyOtpResponse>;

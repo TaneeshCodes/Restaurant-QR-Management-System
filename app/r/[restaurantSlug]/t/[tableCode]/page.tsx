@@ -61,34 +61,38 @@ async function TableRouteContent({ params, searchParams }: TablePageProps) {
   const proofs: Proof[] = nfcToken ? ['nfc'] : [];
   const deviceId = await getDeviceIdFromCookies();
 
-  // If the device already has its cookie, prefetch everything on the server.
-  // First-time scanners hydrate via POST /api/tables/... so the cookie is set.
+  // Only prefetch on SSR when the device cookie is present AND the table already has an active session.
+  // When a table is CLOSED, the client requests browser geolocation before opening it via POST /api/tables/...
   if (deviceId) {
-    const restaurant = getServerRestaurant(restaurantSlug);
-    const [menu, session] = await Promise.all([
-      getServerMenu(restaurantSlug),
-      createOrJoinServerSession(restaurantSlug, tableCode, proofs, deviceId),
-    ]);
-    const [tableState, orders] = await Promise.all([
-      getServerTableState(restaurantSlug, tableCode, deviceId),
-      getServerOrdersBySession(session.sessionId),
-    ]);
-
-    return (
-      <TableMenuShell
-        restaurantSlug={restaurantSlug}
-        tableCode={tableCode}
-        nfcToken={nfcToken}
-        qrToken={qrToken}
-        initialData={{
-          restaurant,
-          menu,
-          tableState,
-          session,
-          orders,
-        }}
-      />
+    const existingTableState = await getServerTableState(
+      restaurantSlug,
+      tableCode,
+      deviceId
     );
+    if (existingTableState.state === 'OPEN') {
+      const restaurant = getServerRestaurant(restaurantSlug);
+      const [menu, session] = await Promise.all([
+        getServerMenu(restaurantSlug),
+        createOrJoinServerSession(restaurantSlug, tableCode, proofs, deviceId),
+      ]);
+      const orders = await getServerOrdersBySession(session.sessionId);
+
+      return (
+        <TableMenuShell
+          restaurantSlug={restaurantSlug}
+          tableCode={tableCode}
+          nfcToken={nfcToken}
+          qrToken={qrToken}
+          initialData={{
+            restaurant,
+            menu,
+            tableState: existingTableState,
+            session,
+            orders,
+          }}
+        />
+      );
+    }
   }
 
   return (

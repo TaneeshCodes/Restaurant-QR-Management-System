@@ -473,14 +473,9 @@ export async function getServerTablesOverview(
     return Array.from(allCodes)
       .sort()
       .map((code) => {
-        const override = stateMap.get(code);
         const session = sessionMap.get(code);
         const state: 'OPEN' | 'CLOSED' =
-          session && !session.billPaid
-            ? session.state
-            : override === 'OPEN'
-            ? 'OPEN'
-            : 'CLOSED';
+          session && !session.billPaid ? session.state : 'CLOSED';
         const orders = session ? (ordersBySession.get(session.sessionId) ?? []) : [];
         const activeOrdersCount = orders.filter(
           (o) => o.status !== 'SERVED' && o.status !== 'BLOCKED'
@@ -503,15 +498,9 @@ export async function getServerTablesOverview(
   return Array.from(allCodes)
     .sort()
     .map((code) => {
-      const overrideKey = `sess-${slug}-${code}`;
-      const override = store.tableStateOverrides.get(overrideKey);
       const session = activeSessionByTable.get(code);
       const state: 'OPEN' | 'CLOSED' =
-        session && !session.billPaid
-          ? session.state
-          : override === 'OPEN'
-          ? 'OPEN'
-          : 'CLOSED';
+        session && !session.billPaid ? session.state : 'CLOSED';
       const orders = session ? (store.ordersBySession.get(session.sessionId) ?? []) : [];
       const activeOrdersCount = orders.filter(
         (o) => o.status !== 'SERVED' && o.status !== 'BLOCKED'
@@ -632,7 +621,8 @@ export async function createOrJoinServerSession(
   slug: string,
   tableCode: string,
   proofs: Proof[],
-  deviceId?: string
+  deviceId?: string,
+  location?: { lat: number; lng: number }
 ): Promise<TableSession> {
   const upper = tableCode.toUpperCase();
   const sb = getSupabaseAdmin();
@@ -650,6 +640,27 @@ export async function createOrJoinServerSession(
       saveToDisk(getStore());
     }
     return sanitizeSessionForDevice(existing, deviceId);
+  }
+
+  // Enforce restaurant proximity before opening a closed table on scan
+  const locConfig = await getRestaurantLocationConfig();
+  if (locConfig) {
+    if (!location) {
+      throw new Error(
+        'Please allow location access to verify you are at the restaurant and open this table.'
+      );
+    }
+    const distance = haversineMeters(
+      locConfig.lat,
+      locConfig.lng,
+      location.lat,
+      location.lng
+    );
+    if (distance > locConfig.radiusMeters) {
+      throw new Error(
+        'You appear to be outside the restaurant. Please scan this QR code at your table.'
+      );
+    }
   }
 
   // First customer scanning the QR automatically opens the table and gets a unique 4-digit join code
@@ -1191,10 +1202,25 @@ export async function createServerTableRequest(
       if (paid) {
         session.billPaid = true;
       }
-      await sb
-        .from('qr_sessions')
-        .update({ data: session, updated_at: new Date().toISOString() })
-        .eq('id', sessionId);
+      await Promise.all([
+        sb
+          .from('qr_sessions')
+          .update({ data: session, updated_at: new Date().toISOString() })
+          .eq('id', sessionId),
+        ...(paid
+          ? [
+              sb.from('qr_table_states').upsert(
+                {
+                  restaurant_slug: slug,
+                  table_code: tableCode,
+                  state: 'CLOSED',
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: 'restaurant_slug,table_code' }
+              ),
+            ]
+          : []),
+      ]);
     }
 
     const req: TableServiceRequest = {
@@ -1233,6 +1259,7 @@ export async function createServerTableRequest(
     session.billRequested = true;
     if (paid) {
       session.billPaid = true;
+      store.tableStateOverrides.set(`sess-${slug}-${tableCode}`, 'CLOSED');
     }
   }
 

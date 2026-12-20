@@ -69,13 +69,14 @@ export const httpApiClient: MenuApiClient = {
     slug: string,
     tableCode: string,
     proofs: Proof[],
-    qrToken?: string
+    qrToken?: string,
+    location?: OrderLocationPayload
   ): Promise<TableSession> {
     return requestJson<TableSession>(
       `/api/tables/${encodeURIComponent(slug)}/${encodeURIComponent(tableCode)}`,
       {
         method: 'POST',
-        body: JSON.stringify({ proofs, qrToken }),
+        body: JSON.stringify({ proofs, qrToken, location }),
       }
     );
   },
