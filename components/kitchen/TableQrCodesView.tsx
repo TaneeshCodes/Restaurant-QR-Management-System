@@ -16,6 +16,7 @@ interface TableQrCodesViewProps {
   restaurantSlug: string;
   restaurantName: string;
   tables: KitchenTableOverview[];
+  qrTokens?: Record<string, string>;
 }
 
 const EIGHT_TABLES = [
@@ -35,6 +36,7 @@ export function TableQrCodesView({
   restaurantSlug,
   restaurantName,
   tables,
+  qrTokens = {},
 }: TableQrCodesViewProps) {
   const [baseUrl, setBaseUrl] = useState<string>(
     () => process.env.NEXT_PUBLIC_CUSTOMER_URL ?? ''
@@ -60,12 +62,16 @@ export function TableQrCodesView({
 
   const tableList = useMemo(() => {
     const stateMap = new Map(tables.map((t) => [t.tableCode, t.state]));
-    return EIGHT_TABLES.map((code) => ({
-      tableCode: code,
-      state: stateMap.get(code) ?? 'CLOSED',
-      url: `${normalizedBaseUrl}/r/${encodeURIComponent(restaurantSlug)}/t/${encodeURIComponent(code)}`,
-    }));
-  }, [normalizedBaseUrl, restaurantSlug, tables]);
+    return EIGHT_TABLES.map((code) => {
+      const token = qrTokens[code];
+      const query = token ? `?k=${encodeURIComponent(token)}` : '';
+      return {
+        tableCode: code,
+        state: stateMap.get(code) ?? 'CLOSED',
+        url: `${normalizedBaseUrl}/r/${encodeURIComponent(restaurantSlug)}/t/${encodeURIComponent(code)}${query}`,
+      };
+    });
+  }, [normalizedBaseUrl, restaurantSlug, tables, qrTokens]);
 
   useEffect(() => {
     let cancelled = false;

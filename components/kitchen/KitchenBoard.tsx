@@ -121,6 +121,9 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
   const [tables, setTables] = useState<KitchenTableOverview[]>(
     () => initialData?.tables ?? []
   );
+  const [qrTokens, setQrTokens] = useState<Record<string, string>>(
+    () => initialData?.qrTokens ?? {}
+  );
   const [activeTab, setActiveTab] = useState<'orders' | 'revenue' | 'menu' | 'qr'>(
     'orders'
   );
@@ -313,6 +316,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
       setRequests(data.requests);
       setMenu(data.menu);
       setTables(data.tables);
+      if (data.qrTokens) setQrTokens(data.qrTokens);
     } catch {
       // Avoid unhandled rejection if API is temporarily unavailable during HMR
     } finally {
@@ -805,6 +809,7 @@ export function KitchenBoard({ restaurantSlug, initialData }: KitchenBoardProps)
             restaurantSlug={restaurantSlug}
             restaurantName={restaurant?.name ?? 'Tamarind & Copper'}
             tables={tables}
+            qrTokens={qrTokens}
           />
         ) : activeTab === 'revenue' && menu ? (
           <RevenueView

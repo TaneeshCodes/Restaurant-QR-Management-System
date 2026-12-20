@@ -26,11 +26,16 @@ export interface OrderLocationPayload {
 export interface MenuApiClient {
   getRestaurant(slug: string): Promise<Restaurant>;
   getMenu(slug: string): Promise<MenuData>;
-  getTableState(slug: string, tableCode: string): Promise<TableStateResponse>;
+  getTableState(
+    slug: string,
+    tableCode: string,
+    qrToken?: string
+  ): Promise<TableStateResponse>;
   createOrJoinSession(
     slug: string,
     tableCode: string,
-    proofs: Proof[]
+    proofs: Proof[],
+    qrToken?: string
   ): Promise<TableSession>;
   joinWithPin(sessionId: string, pin: string): Promise<TableSession>;
   verifyOtp(phone: string, code: string): Promise<VerifyOtpResponse>;

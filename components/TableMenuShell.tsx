@@ -48,6 +48,7 @@ interface TableMenuShellProps {
   restaurantSlug: string;
   tableCode: string;
   nfcToken?: string;
+  qrToken?: string;
   initialData?: TableInitialData;
 }
 
@@ -61,6 +62,7 @@ export function TableMenuShell({
   restaurantSlug,
   tableCode,
   nfcToken,
+  qrToken,
   initialData,
 }: TableMenuShellProps) {
   const tableKey = `${restaurantSlug}::${tableCode.toUpperCase()}`;
@@ -158,8 +160,8 @@ export function TableMenuShell({
     const [restData, menuData, stateData, sessionData] = await Promise.all([
       apiClient.getRestaurant(restaurantSlug),
       apiClient.getMenu(restaurantSlug),
-      apiClient.getTableState(restaurantSlug, tableCode),
-      apiClient.createOrJoinSession(restaurantSlug, tableCode, proofs),
+      apiClient.getTableState(restaurantSlug, tableCode, qrToken),
+      apiClient.createOrJoinSession(restaurantSlug, tableCode, proofs, qrToken),
     ]);
     const existingOrders = await apiClient.getOrders(sessionData.sessionId);
 
@@ -174,7 +176,7 @@ export function TableMenuShell({
     if (menuData.categories[0]) {
       setActiveCategoryId('all');
     }
-  }, [restaurantSlug, tableCode, nfcToken, setInitialData]);
+  }, [restaurantSlug, tableCode, nfcToken, qrToken, setInitialData]);
 
   const handleRetry = useCallback(() => {
     setLoading(true);

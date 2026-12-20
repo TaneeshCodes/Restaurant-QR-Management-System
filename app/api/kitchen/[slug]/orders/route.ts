@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
+import { getTableQrTokensMap } from '@/lib/server/tableQrToken';
 import {
   getServerKitchenOrders,
   getServerMenu,
@@ -28,5 +29,9 @@ export async function GET(
     requests,
     menu,
     tables,
+    qrTokens: getTableQrTokensMap(
+      slug,
+      tables.map((t) => t.tableCode)
+    ),
   });
 }

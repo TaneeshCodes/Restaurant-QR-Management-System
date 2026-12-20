@@ -56,23 +56,26 @@ export const httpApiClient: MenuApiClient = {
 
   async getTableState(
     slug: string,
-    tableCode: string
+    tableCode: string,
+    qrToken?: string
   ): Promise<TableStateResponse> {
+    const query = qrToken ? `?k=${encodeURIComponent(qrToken)}` : '';
     return requestJson<TableStateResponse>(
-      `/api/tables/${encodeURIComponent(slug)}/${encodeURIComponent(tableCode)}`
+      `/api/tables/${encodeURIComponent(slug)}/${encodeURIComponent(tableCode)}${query}`
     );
   },
 
   async createOrJoinSession(
     slug: string,
     tableCode: string,
-    proofs: Proof[]
+    proofs: Proof[],
+    qrToken?: string
   ): Promise<TableSession> {
     return requestJson<TableSession>(
       `/api/tables/${encodeURIComponent(slug)}/${encodeURIComponent(tableCode)}`,
       {
         method: 'POST',
-        body: JSON.stringify({ proofs }),
+        body: JSON.stringify({ proofs, qrToken }),
       }
     );
   },
@@ -184,6 +187,7 @@ export interface KitchenDashboardPayload {
   requests: TableServiceRequest[];
   menu: MenuData;
   tables: KitchenTableOverview[];
+  qrTokens?: Record<string, string>;
 }
 
 export const kitchenApiClient = {

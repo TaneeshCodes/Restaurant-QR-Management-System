@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { KitchenBoard } from '@/components/kitchen/KitchenBoard';
 import { KitchenLoginGate } from '@/components/kitchen/KitchenLoginGate';
 import { isKitchenAuthorized } from '@/lib/server/kitchenAuth';
+import { getTableQrTokensMap } from '@/lib/server/tableQrToken';
 import {
   getServerKitchenOrders,
   getServerMenu,
@@ -40,6 +41,10 @@ async function KitchenRouteContent({ params }: KitchenPageProps) {
         requests,
         menu,
         tables,
+        qrTokens: getTableQrTokensMap(
+          restaurantSlug,
+          tables.map((t) => t.tableCode)
+        ),
       }}
     />
   );

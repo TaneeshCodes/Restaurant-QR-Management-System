@@ -1,3 +1,4 @@
+import { QrCode } from 'lucide-react';
 import { Suspense } from 'react';
 import { MenuSkeleton } from '@/components/MenuSkeleton';
 import { TableMenuShell } from '@/components/TableMenuShell';
@@ -9,6 +10,7 @@ import {
   getServerRestaurant,
   getServerTableState,
 } from '@/lib/server/store';
+import { verifyTableQrToken } from '@/lib/server/tableQrToken';
 import type { Proof } from '@/types';
 
 interface TablePageProps {
@@ -18,6 +20,7 @@ interface TablePageProps {
   }>;
   searchParams: Promise<{
     nfc?: string;
+    k?: string;
     [key: string]: string | string[] | undefined;
   }>;
 }
@@ -27,8 +30,35 @@ async function TableRouteContent({ params, searchParams }: TablePageProps) {
   const resolvedSearch = await searchParams;
   const nfcToken =
     typeof resolvedSearch.nfc === 'string' ? resolvedSearch.nfc : undefined;
-  const proofs: Proof[] = nfcToken ? ['nfc'] : [];
+  const qrToken =
+    typeof resolvedSearch.k === 'string' ? resolvedSearch.k : undefined;
 
+  if (!verifyTableQrToken(restaurantSlug, tableCode, qrToken)) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-[440px] flex-col justify-center px-5 py-12">
+        <div
+          className="rounded-[16px] border bg-[var(--bg-card)] p-6 text-center"
+          style={{
+            borderColor: 'var(--hairline)',
+            boxShadow: 'var(--shadow-sm)',
+          }}
+        >
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] bg-[var(--bg-raised)] text-[var(--negative)]">
+            <QrCode className="h-6 w-6" strokeWidth={1.6} />
+          </div>
+          <h1 className="mt-4 text-[18px] font-semibold text-[var(--text-primary)]">
+            Invalid table QR link
+          </h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-secondary)]">
+            You cannot switch tables by editing the URL. Please scan the physical
+            QR code printed on your table.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  const proofs: Proof[] = nfcToken ? ['nfc'] : [];
   const deviceId = await getDeviceIdFromCookies();
 
   // If the device already has its cookie, prefetch everything on the server.
@@ -49,6 +79,7 @@ async function TableRouteContent({ params, searchParams }: TablePageProps) {
         restaurantSlug={restaurantSlug}
         tableCode={tableCode}
         nfcToken={nfcToken}
+        qrToken={qrToken}
         initialData={{
           restaurant,
           menu,
@@ -65,6 +96,7 @@ async function TableRouteContent({ params, searchParams }: TablePageProps) {
       restaurantSlug={restaurantSlug}
       tableCode={tableCode}
       nfcToken={nfcToken}
+      qrToken={qrToken}
     />
   );
 }
