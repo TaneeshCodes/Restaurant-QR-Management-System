@@ -169,7 +169,7 @@ export function TableMenuShell({
               lng: pos.coords.longitude,
             }),
           () => resolve(undefined),
-          { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+          { enableHighAccuracy: false, timeout: 2500, maximumAge: 120000 }
         );
       }),
     []
@@ -177,10 +177,14 @@ export function TableMenuShell({
 
   const fetchAndHydrate = useCallback(async () => {
     const proofs: Proof[] = nfcToken ? ['nfc'] : [];
-    const location = await getOptionalLocation();
+    const locationPromise = getOptionalLocation();
+    const restaurantPromise = apiClient.getRestaurant(restaurantSlug);
+    const menuPromise = apiClient.getMenu(restaurantSlug);
+
+    const location = await locationPromise;
     const [restData, menuData, sessionData] = await Promise.all([
-      apiClient.getRestaurant(restaurantSlug),
-      apiClient.getMenu(restaurantSlug),
+      restaurantPromise,
+      menuPromise,
       apiClient.createOrJoinSession(
         restaurantSlug,
         tableCode,
@@ -270,8 +274,23 @@ export function TableMenuShell({
         // Ignore malformed SSE frame
       }
     };
+    const refreshOrders = () => {
+      void apiClient
+        .getOrders(session.sessionId)
+        .then((latest) => setOrders(latest))
+        .catch(() => {});
+    };
+
+    const pollTimer = setInterval(refreshOrders, 3000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshOrders();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       es.close();
+      clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [session?.sessionId, restaurantSlug, tableCode, setOrders, setMenu, setTableLifecycle]);
 

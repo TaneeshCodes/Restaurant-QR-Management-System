@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import Image from 'next/image';
+import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import {
   ReceiptCheckout,
@@ -41,7 +42,7 @@ function buildUniversalUpiUri(
   const amount = (totalPaise / 100).toFixed(2);
   const txnRef = `TC-${tableCode.toUpperCase()}-${Date.now().toString().slice(-6)}`;
   const params = new URLSearchParams({
-    pa: 'tamarindcopper@okicici',
+    pa: 'taneeshsawant05@oksbi',
     pn: restaurantName,
     am: amount,
     cu: 'INR',
@@ -63,6 +64,7 @@ export function TableBillView({
   const [qrHelpers, setQrHelpers] = useState<ReceiptActionHelpers | null>(null);
   const [waitingForUpiApp, setWaitingForUpiApp] = useState(false);
   const [showQrCode, setShowQrCode] = useState(false);
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   const billableOrders = orders.filter((o) => o.status !== 'BLOCKED');
@@ -93,6 +95,37 @@ export function TableBillView({
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       `${restaurant.name} ${restaurant.address}`
     )}`;
+
+  // Generate scannable UPI QR data URL when QR preview is toggled open
+  useEffect(() => {
+    if (!qrHelpers || !showQrCode) {
+      setUpiQrDataUrl(null);
+      return;
+    }
+
+    let cancelled = false;
+    const uri = buildUniversalUpiUri(
+      restaurant.name,
+      tableCode,
+      qrHelpers.total
+    );
+
+    QRCode.toDataURL(uri, {
+      width: 320,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    })
+      .then((url) => {
+        if (!cancelled) setUpiQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setUpiQrDataUrl(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [qrHelpers, showQrCode, restaurant.name, tableCode]);
 
   // Launch OS UPI intent (which shows only installed UPI apps on Android) & detect return
   useEffect(() => {
@@ -399,21 +432,6 @@ export function TableBillView({
                 <div className="mt-5 space-y-2">
                   <button
                     type="button"
-                    onClick={async () => {
-                      const active = qrHelpers;
-                      closeUpiSheet();
-                      await active.triggerPay({
-                        method: 'qr',
-                        stampLabel: 'PAID',
-                        successMessage: 'Payment confirmed via UPI. Thank you!',
-                      });
-                    }}
-                    className="flex h-11 w-full items-center justify-center rounded-[10px] bg-[var(--accent)] text-[14px] font-semibold text-[var(--accent-fg)] transition-colors duration-150 hover:bg-[var(--accent-hover)]"
-                  >
-                    Return to receipt (Confirm paid)
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setWaitingForUpiApp(false)}
                     className="flex h-10 w-full items-center justify-center rounded-[10px] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
@@ -475,29 +493,18 @@ export function TableBillView({
 
                   {showQrCode && (
                     <div className="mt-3 flex flex-col items-center rounded-[12px] bg-white p-4 text-[#111827]">
-                      <svg
-                        viewBox="0 0 120 120"
-                        className="h-36 w-36"
-                        role="img"
-                        aria-label={`UPI QR code for ${qrHelpers.totalFormatted}`}
-                      >
-                        <rect width="120" height="120" fill="#ffffff" />
-                        <rect x="8" y="8" width="32" height="32" rx="4" fill="#111827" />
-                        <rect x="14" y="14" width="20" height="20" rx="2" fill="#ffffff" />
-                        <rect x="19" y="19" width="10" height="10" rx="1" fill="#111827" />
-                        <rect x="80" y="8" width="32" height="32" rx="4" fill="#111827" />
-                        <rect x="86" y="14" width="20" height="20" rx="2" fill="#ffffff" />
-                        <rect x="91" y="19" width="10" height="10" rx="1" fill="#111827" />
-                        <rect x="8" y="80" width="32" height="32" rx="4" fill="#111827" />
-                        <rect x="14" y="86" width="20" height="20" rx="2" fill="#ffffff" />
-                        <rect x="19" y="91" width="10" height="10" rx="1" fill="#111827" />
-                        <path
-                          d="M48 10h8v8h-8zm16 0h8v16h-8zm-16 16h8v8h-8zm16 8h8v8h-8zM10 48h16v8H10zm24 0h8v8h-8zm16 0h16v8H50zm24 0h8v16h-8zm16 0h22v8H90zM10 64h8v8h-8zm16 0h16v8H26zm24 0h8v16h-8zm16 8h8v8h-8zm24-8h8v8h-8zm16 0h6v16h-6zM48 88h16v8H48zm24 0h16v8H72zm-24 16h8v8h-8zm16 0h8v8h-8zm24-8h8v16h-8zm16 8h8v8h-8z"
-                          fill="#111827"
+                      {upiQrDataUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={upiQrDataUrl}
+                          alt={`UPI QR code for ${qrHelpers.totalFormatted}`}
+                          className="h-36 w-36 rounded-[6px]"
                         />
-                      </svg>
+                      ) : (
+                        <div className="h-36 w-36 animate-pulse rounded-[6px] bg-neutral-200" />
+                      )}
                       <p className="mt-2 text-[12px] text-[#4b5563]">
-                        tamarindcopper@okicici
+                        taneeshsawant05@oksbi
                       </p>
                     </div>
                   )}

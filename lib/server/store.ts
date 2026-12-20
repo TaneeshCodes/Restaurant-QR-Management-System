@@ -189,14 +189,6 @@ export function subscribeServerEvents(listener: SseListener): () => void {
   };
 }
 
-function getDemoScenario(tableCode: string): 'open' | 'closed' | 'pin' | 'flagged' {
-  const upper = tableCode.toUpperCase();
-  if (upper === 'T-02' || upper === '02' || upper === 'CLOSED') return 'closed';
-  if (upper === 'T-05' || upper === '05' || upper === 'PIN') return 'pin';
-  if (upper === 'T-09' || upper === '09' || upper === 'FLAGGED') return 'flagged';
-  return 'open';
-}
-
 function assertNoSupabaseError(error: { message: string } | null, context: string) {
   if (error) {
     throw new Error(`Supabase error (${context}): ${error.message}`);
@@ -738,8 +730,7 @@ export async function joinServerSessionWithPin(
     if (!existing) {
       throw new Error('Table session not found.');
     }
-    const expectedPin = existing.joinPin ?? '1234';
-    if (cleanPin !== expectedPin) {
+    if (!existing.joinPin || cleanPin !== existing.joinPin) {
       throw new Error(
         'Incorrect 4-digit join code. Ask the person who scanned first at your table.'
       );
@@ -765,8 +756,7 @@ export async function joinServerSessionWithPin(
   if (!existing) {
     throw new Error('Table session not found.');
   }
-  const expectedPin = existing.joinPin ?? '1234';
-  if (cleanPin !== expectedPin) {
+  if (!existing.joinPin || cleanPin !== existing.joinPin) {
     throw new Error(
       'Incorrect 4-digit join code. Ask the person who scanned first at your table.'
     );
@@ -911,8 +901,6 @@ export async function placeServerOrder(
   const totalQuantity = lineItems.reduce((sum, l) => sum + l.quantity, 0);
   const seq = await allocateOrderSequence();
 
-  const isFlaggedTable =
-    session.tableCode === 'T-09' || session.tableCode === 'FLAGGED';
   const isLargeOrder = subtotalPaise > 350000 || totalQuantity > 10;
 
   let geoFlagReason: string | undefined;
@@ -930,11 +918,9 @@ export async function placeServerOrder(
     }
   }
 
-  const shouldFlag = isFlaggedTable || isLargeOrder || Boolean(geoFlagReason);
+  const shouldFlag = isLargeOrder || Boolean(geoFlagReason);
   const initialStatus: OrderStatus = shouldFlag ? 'FLAGGED' : 'PLACED';
-  const statusNote = isFlaggedTable
-    ? 'Waiting for staff confirmation before sending to the kitchen.'
-    : geoFlagReason
+  const statusNote = geoFlagReason
     ? geoFlagReason
     : isLargeOrder
     ? 'Large order (> ₹3,500 or > 10 items) — waiting for staff confirmation.'

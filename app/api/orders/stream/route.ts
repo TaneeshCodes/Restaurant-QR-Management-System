@@ -161,7 +161,7 @@ export async function GET(req: Request) {
               polling = false;
             }
           })();
-        }, 2500);
+        }, 1000);
       }
 
       heartbeat = setInterval(() => {
@@ -185,6 +185,7 @@ export async function GET(req: Request) {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
       Connection: 'keep-alive',
     },
   });

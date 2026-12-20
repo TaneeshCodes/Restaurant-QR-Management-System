@@ -136,8 +136,24 @@ export const httpApiClient: MenuApiClient = {
         // Ignore malformed ping/payload
       }
     };
+    const poll = () => {
+      void this.getOrders(sessionId)
+        .then((orders) => {
+          callback(orders);
+        })
+        .catch(() => {});
+    };
+
+    const pollTimer = setInterval(poll, 3000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') poll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       es.close();
+      clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   },
 
@@ -324,8 +340,30 @@ export const kitchenApiClient = {
         // Ignore malformed frame
       }
     };
+    const poll = () => {
+      void this.getDashboard(slug)
+        .then((data) => {
+          onConnectionChange?.(true);
+          callback({
+            orders: data.orders,
+            requests: data.requests,
+            menu: data.menu,
+            tables: data.tables,
+          });
+        })
+        .catch(() => {});
+    };
+
+    const pollTimer = setInterval(poll, 3000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') poll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       es.close();
+      clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   },
 };

@@ -25,6 +25,8 @@
 .DS_Store
 *.pem
 .qr-menu-state.json
+.qr-menu-auth.json
+.qr-menu-location.json
 
 # debug
 npm-debug.log*

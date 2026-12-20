@@ -120,6 +120,7 @@ export const MenuItemCard = memo(function MenuItemCard({
             src={item.imageUrl}
             alt={item.name}
             fill
+            loading="eager"
             sizes="(max-width: 640px) 112px, 128px"
             placeholder="blur"
             blurDataURL={item.blurDataUrl}
